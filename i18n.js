@@ -52,7 +52,7 @@ const englishText = {
   "現在地はこのページ内の距離計算に使います。駅を選べば現在地の利用をやめられます。": "This page uses your location to measure distance. Choose a station to stop using your location.",
   "店舗情報を読み込んでいます。": "Loading restaurant information…",
   "外食候補の位置": "Restaurant locations",
-  "北が上。青い印が出発点です。番号を押すと店舗情報が開きます。道路や経路はGoogle マップで確認できます。": "North is up. The blue dot is your starting point. Select a number for restaurant details. Open Google Maps for streets and directions.",
+  "北が上。青い印が出発点です。番号を押すと店舗情報が開き、「＋」は近くに複数の店舗がある印です。道路や経路はGoogle マップで確認できます。": "North is up. The blue marker is your starting point. Select a number to see restaurants. A plus sign means several restaurants are close together. Open Google Maps for streets and directions.",
   "周辺のお店をGoogle マップで探す": "Search nearby on Google Maps",
   "暮らしの困りごとを相談する": "Find help with daily life",
   "心配なことを選ぶと、相談先と、電話などで伝えるためのメモを表示します。": "Choose what you need help with. Find a service and prepare a note for a call or visit.",

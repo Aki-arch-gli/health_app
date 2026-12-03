@@ -101,7 +101,8 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .dining-plot { position: relative; aspect-ratio: 1; max-width: 430px; width: 100%; margin-inline: auto; background: radial-gradient(circle, transparent 23%, #bacbb7 23.5%, transparent 24%, transparent 42%, #bacbb7 42.5%, transparent 43%), #eef3e9; border: 1px solid #a6b6a2; border-radius: 14px; }
 .map-north { position: absolute; top: .4rem; left: .6rem; font-weight: 750; }
 .map-origin, .map-pin { position: absolute; transform: translate(-50%, -50%); }
-.map-origin { top: 50%; left: 50%; border: 2px solid white; background: #255ca2; width: 16px; height: 16px; border-radius: 50%; }
+.map-origin { top: 50%; left: 50%; width: 60px; height: 60px; display: grid; place-items: center; border: 3px solid #255ca2; border-radius: 50%; pointer-events: none; }
+.map-origin::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #255ca2; }
 .map-pin { min-width: 44px; min-height: 44px; border: 2px solid white; border-radius: 50%; color: white; background: #28563e; font-weight: 750; }
 .map-pin:hover, .map-pin:focus-visible { z-index: 1; background: #173c29; }
 .map-selection a { display: flex; }
