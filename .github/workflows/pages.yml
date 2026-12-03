@@ -27,7 +27,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir -p _site/assets _site/data
-          cp index.html style.css recipes.js planner.js support.js app.js dining.js _site/
+          cp index.html style.css i18n.js recipes.js planner.js support.js app.js dining.js _site/
           cp assets/{dinner-hero,fish_grilled,fish_simmered,chicken_dish,pork_dish,default,pot_dish,tofu_dish}.jpg _site/assets/
           cp data/{dining_directory,ingredient_prices}.json _site/data/
       - uses: actions/upload-pages-artifact@v4

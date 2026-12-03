@@ -12,6 +12,8 @@ let checkedItems = new Set();
 let favorites = loadFavorites();
 let consultation;
 let ingredientPrices;
+let ingredientPriceNote = '目安の価格を読み込んでいます。';
+let localAi = false;
 
 const mainPhotos = {
   salmon: ['fish_grilled.jpg', '焼き魚'],
@@ -57,9 +59,9 @@ function checkbox(name, value, text = value) {
 }
 
 function filterFoodOptions() {
-  const query = byId('food-search').value.trim().normalize('NFKC');
+  const query = byId('food-search').value.trim().normalize('NFKC').toLowerCase();
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
-    input.closest('label').hidden = !input.checked && !input.value.normalize('NFKC').includes(query);
+    input.closest('label').hidden = !input.checked && ![input.value, t(input.value)].some((name) => name.normalize('NFKC').toLowerCase().includes(query));
   }
 }
 
@@ -78,7 +80,7 @@ function recordFavorites() {
   try {
     localStorage.setItem(favoriteStorage, JSON.stringify(favorites));
   } catch {
-    byId('meal-status').textContent = 'このブラウザーでは、ページを開いている間だけ保存できます。';
+    byId('meal-status').textContent = t('このブラウザーでは、ページを開いている間だけ保存できます。');
   }
 }
 
@@ -130,7 +132,7 @@ function dishList(meal) {
   const list = element('dl', 'dish-list');
   for (const role of mealRoles) {
     const line = element('div', 'dish-line');
-    line.append(element('dt', '', mealLabels[role]), element('dd', '', meal[role].title));
+    line.append(element('dt', '', t(mealLabels[role])), element('dd', '', dishCopy(meal[role], 0)));
     list.append(line);
   }
   return list;
@@ -139,9 +141,9 @@ function dishList(meal) {
 function dishInstructions(dish, people) {
   const block = element('div', 'instruction');
   const ingredients = dish.ingredients.map(([name, quantity, unit]) =>
-    `${name} ${formatQuantity(quantity * people, unit)}`,
+    `${t(name)} ${formatQuantity(quantity * people, unit)}`,
   ).join('、');
-  block.append(element('strong', '', dish.title), element('p', '', ingredients), element('p', '', dish.method));
+  block.append(element('strong', '', dishCopy(dish, 0)), element('p', '', ingredients), element('p', '', dishCopy(dish, 1)));
   return block;
 }
 
@@ -151,25 +153,25 @@ function mealCard(meal, people, title) {
   const figure = element('figure', 'meal-photo');
   const photo = element('img');
   photo.src = 'assets/' + file;
-  photo.alt = subject + 'の参考写真';
+  photo.alt = t('{0}の参考写真', t(subject));
   photo.loading = 'lazy';
-  figure.append(photo, element('figcaption', 'muted small', subject + 'の参考写真'));
+  figure.append(photo, element('figcaption', 'muted small', t('{0}の参考写真', t(subject))));
   const cost = mealCost(meal, ingredientPrices);
-  const summary = [people + '人分', '約' + meal.minutes + '分'];
-  if (cost !== null) summary.push('食材費の目安 1人約' + cost + '円');
+  const summary = [t('{0}人分', people), t('約{0}分', meal.minutes)];
+  if (cost !== null) summary.push(t('食材費の目安 1人約{0}円', cost));
   card.append(
     element('p', 'menu-kicker', title),
-    element('h3', 'menu-title', meal.main.title),
+    element('h3', 'menu-title', dishCopy(meal.main, 0)),
     element('p', 'menu-meta muted', summary.join(' · ')),
     figure,
     dishList(meal),
   );
   const details = element('details');
-  details.append(element('summary', '', '分量と作り方'));
+  details.append(element('summary', '', t('分量と作り方')));
   for (const role of mealRoles) details.append(dishInstructions(meal[role], people));
   details.append(link(
     'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/syokuchu/01_00008.html',
-    '食材の扱いと加熱の目安',
+    t('食材の扱いと加熱の目安'),
   ));
   card.append(details);
   return card;
@@ -186,7 +188,7 @@ function toggleFavorite(key, people) {
 }
 
 function favoriteLabel(button, isSaved) {
-  button.textContent = isSaved ? '保存済み · 取り消す' : 'この献立を保存';
+  button.textContent = t(isSaved ? '保存済み · 取り消す' : 'この献立を保存');
   button.setAttribute('aria-pressed', String(isSaved));
 }
 
@@ -194,13 +196,13 @@ function renderPlan() {
   const { meals, people, count, candidates, stock } = activePlan;
   const status = byId('meal-status');
   status.textContent = meals.length === 0
-    ? '条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。'
+    ? t('条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。')
     : meals.length < count
-      ? `条件に合う夕食を${meals.length}日分表示しました。主菜が重ならない候補を選んでいます。`
+      ? t('条件に合う夕食を{0}日分表示しました。主菜が重ならない候補を選んでいます。', meals.length)
       : '';
   status.classList.toggle('empty', !meals.length);
   const cards = meals.map((meal, index) => {
-    const title = count === 1 ? '今夜の献立' : `${index + 1}日目の夕食`;
+    const title = count === 1 ? t('今夜の献立') : t('{0}日目の夕食', index + 1);
     const card = mealCard(meal, people, title);
     const buttons = element('div', 'actions');
     const key = mealKey(meal);
@@ -208,13 +210,13 @@ function renderPlan() {
       candidate.main.id === meal.main.id && candidate.staple.id === meal.staple.id && candidate.side.id !== meal.side.id,
     );
     if (otherSides.length) {
-      const swap = action('副菜を替える', () => {
+      const swap = action(t('副菜を替える'), () => {
         meals[index] = selectMeals(otherSides, 1, history, true, false)[0];
         checkedItems.clear();
         remember([meals[index]]);
         renderPlan();
         byId(`swap-${index}`)?.focus();
-        status.textContent = `副菜を「${meals[index].side.title}」に替えました。`;
+        status.textContent = t('副菜を「{0}」に替えました。', dishCopy(meals[index].side, 0));
       });
       swap.id = `swap-${index}`;
       buttons.append(swap);
@@ -230,7 +232,7 @@ function renderPlan() {
   byId('discover').disabled = candidates.length < 2;
   const list = byId('buying-list');
   list.replaceChildren();
-  const consultLink = link('#consult', '買い物や食事の用意を相談する', 'quiet-link');
+  const consultLink = link('#consult', t('買い物や食事の用意を相談する'), 'quiet-link');
   consultLink.addEventListener('click', () => {
     if (consultForm.elements.topic.value !== 'shopping') {
       consultForm.elements.topic.value = 'shopping';
@@ -242,12 +244,12 @@ function renderPlan() {
     return;
   }
   const panel = element('div', 'panel groceries');
-  panel.append(element('h3', '', '買い足すもの'));
+  panel.append(element('h3', '', t('買い足すもの')));
   const items = groceries(meals, people, stock);
-  if (!items.length) panel.append(element('p', 'muted', '選んだ食材で作れます。必要な量がそろっているか確認してください。'));
+  if (!items.length) panel.append(element('p', 'muted', t('選んだ食材で作れます。必要な量がそろっているか確認してください。')));
   for (const { name, quantity, unit } of items) {
     const key = `${name}/${unit}`;
-    const label = checkbox('purchased', key, `${name} ${formatQuantity(quantity, unit)}`);
+    const label = checkbox('purchased', key, `${t(name)} ${formatQuantity(quantity, unit)}`);
     label.firstChild.checked = checkedItems.has(key);
     label.addEventListener('change', () => {
       if (label.firstChild.checked) checkedItems.add(key);
@@ -265,11 +267,11 @@ function renderFavorites() {
   for (const { key, people } of favorites) {
     const meal = restoreMeal(key);
     if (!meal) continue;
-    const card = mealCard(meal, people, '保存した夕食');
+    const card = mealCard(meal, people, t('保存した夕食'));
     const buttons = element('div', 'actions');
     buttons.append(
-      action('印刷', () => printMeals([meal], people, new Set(['水']))),
-      action('保存を取り消す', () => {
+      action(t('印刷'), () => printMeals([meal], people, new Set(['水']))),
+      action(t('保存を取り消す'), () => {
         toggleFavorite(key, people);
         renderPlan();
         byId('saved-title').focus();
@@ -278,28 +280,28 @@ function renderFavorites() {
     card.append(buttons);
     cards.push(card);
   }
-  container.replaceChildren(...(cards.length ? cards : [element('p', 'empty', '献立の「この献立を保存」から追加できます。')]));
+  container.replaceChildren(...(cards.length ? cards : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
 }
 
 function printMeals(meals, people, stock) {
   const sheet = byId('print-sheet');
-  const title = element('h1', '', meals.length === 1 ? '今夜の献立カード' : '夕食の献立カード');
-  sheet.replaceChildren(title, element('p', '', `暮らしの食卓 · ${people}人分`));
+  const title = element('h1', '', t(meals.length === 1 ? '今夜の献立カード' : '夕食の献立カード'));
+  sheet.replaceChildren(title, element('p', '', t('暮らしの食卓') + ' · ' + t('{0}人分', people)));
   for (const [index, meal] of meals.entries()) {
     const section = element('article', 'print-menu');
-    const name = meals.length === 1 ? meal.main.title : `${index + 1}日目　${meal.main.title}`;
-    section.append(element('h2', '', name), element('p', '', `調理の目安 約${meal.minutes}分`));
+    const name = meals.length === 1 ? dishCopy(meal.main, 0) : t('{0}日目の夕食', index + 1) + ' · ' + dishCopy(meal.main, 0);
+    section.append(element('h2', '', name), element('p', '', t('調理の目安 約{0}分', meal.minutes)));
     for (const role of mealRoles) section.append(dishInstructions(meal[role], people));
     sheet.append(section);
   }
   const shopping = element('section', 'print-shopping');
-  shopping.append(element('h2', '', '買い足すもの'));
+  shopping.append(element('h2', '', t('買い足すもの')));
   const list = element('ul');
   for (const { name, quantity, unit } of groceries(meals, people, stock)) {
-    list.append(element('li', '', `${name} ${formatQuantity(quantity, unit)}`));
+    list.append(element('li', '', `${t(name)} ${formatQuantity(quantity, unit)}`));
   }
-  shopping.append(list.children.length ? list : element('p', '', '買い足しなし'));
-  shopping.append(element('p', '', '買い物や調理が難しいときは、お住まいの市区町村の福祉窓口へ。高齢の方の生活・介護は地域包括支援センターでも相談できます。'));
+  shopping.append(list.children.length ? list : element('p', '', t('買い足しなし')));
+  shopping.append(element('p', '', t('買い物や調理が難しいときは、お住まいの市区町村の福祉窓口へ。高齢の方の生活・介護は地域包括支援センターでも相談できます。')));
   sheet.append(shopping);
   document.body.classList.add('printing');
   window.print();
@@ -307,21 +309,36 @@ function printMeals(meals, people, stock) {
 
 function renderCircumstances() {
   const topic = consultForm.elements.topic.value;
+  const field = byId('circumstances');
+  const previous = field.dataset.topic === topic ? new Set([...field.querySelectorAll(':checked')].map((node) => node.value)) : new Set();
+  field.dataset.topic = topic;
   byId('older-label').hidden = topic !== 'shopping';
-  byId('circumstances').replaceChildren(...topics[topic].options.map((text, index) =>
-    checkbox('circumstance', String(index), text),
-  ));
+  byId('consult-language-label').hidden = topic !== 'foreign';
+  renderTownField();
+  field.replaceChildren(...topics[topic].options.map((text, index) => {
+    const option = checkbox('circumstance', String(index), t(text));
+    option.firstChild.checked = previous.has(String(index));
+    return option;
+  }));
+}
+
+function renderTownField() {
+  const topic = consultForm.elements.topic.value;
+  const older = consultForm.elements.older.checked;
+  byId('town-label').hidden = consultForm.elements.region.value !== 'nishitokyo' || (topic !== 'care' && !(topic === 'shopping' && older));
 }
 
 function renderContact(contact) {
   const card = element('article', 'panel contact');
-  card.append(element('h3', '', contact.title), element('p', 'muted', contact.description));
+  const title = contact.areaNames ? t('地域包括支援センター（{0}）', t(contact.title.replace('地域包括支援センター', ''))) : t(contact.title);
+  const description = contact.areaNames ? t(contact.description, contact.areaNames.map((area) => t(area)).join(siteLanguage === 'en' ? ', ' : '・')) : t(contact.description);
+  card.append(element('h3', '', siteLanguage === 'ja' ? contact.title : title), element('p', 'muted', description));
   const actions = element('div', 'actions');
   for (const [phone, location] of contact.phones ?? []) {
-    const label = location ? `${location} ${phone}` : `${phone} に電話`;
+    const label = location ? `${t(location)} ${phone}` : t('{0} に電話', phone);
     actions.append(link(`tel:${phone}`, label, 'button secondary'));
   }
-  if (contact.url) actions.append(link(contact.url, contact.link ?? '公式ページを見る', 'quiet-link'));
+  if (contact.url) actions.append(link(siteLanguage === 'en' && contact.urlEn ? contact.urlEn : contact.url, t(contact.link ?? '公式ページを見る'), 'quiet-link'));
   if (actions.children.length) card.append(actions);
   return card;
 }
@@ -330,16 +347,44 @@ function showConsultation() {
   const data = new FormData(consultForm);
   const topic = data.get('topic');
   const options = data.getAll('circumstance').map(Number);
-  const local = data.get('region') === 'nishitokyo';
+  const region = data.get('region');
+  const town = byId('town-label').hidden ? '' : data.get('town');
   const forOlder = topic === 'shopping' && data.has('older');
-  const contacts = supportContacts(topic, local, local ? data.get('town') : '', forOlder);
+  const preferred = topic === 'foreign' ? data.get('preferredLanguage') : '';
+  const signature = JSON.stringify([topic, region, town, forOlder, preferred, options]);
+  if (consultation?.signature === signature) return;
+  consultation = { topic, region, town, forOlder, preferred, options, signature, questions: [] };
+  renderConsultation();
+}
+
+function renderConsultation() {
+  if (!consultation) return;
+  const { topic, region, town, forOlder, preferred, options } = consultation;
   const selected = options.map((number) => topics[topic].options[number]);
-  const message = selected.length ? selected.join('、') : topics[topic].label;
-  consultation = { topic, options, questions: [] };
+  const contacts = supportContacts(topic, region, town, forOlder, selected);
+  const message = selected.length ? selected.map((value) => t(value)).join(siteLanguage === 'en' ? '; ' : '、') : t(topics[topic].label);
+  const japaneseMessage = selected.length ? selected.join('、') : topics[topic].label;
+  const japanese = `「${japaneseMessage}」のことで相談したいです。\n${topics[topic].firstQuestion}。`;
+  const preferredLine = preferred ? '\n' + t('希望する言語　{0}', t(preferred)) : '';
+  const japanesePreferred = preferred ? '\n希望する言語　' + preferred : '';
+  const memoText = t('「{0}」のことで相談したいです。', message) + '\n' +
+    t(topics[topic].firstQuestion) + (siteLanguage === 'ja' ? '。' : '') + preferredLine;
+  const memo = byId('memo');
+  const japaneseMemo = byId('memo-japanese');
+  if (consultation.generated === undefined || memo.value === consultation.generated) memo.value = memoText;
+  if (consultation.generated === undefined) japaneseMemo.value = japanese + japanesePreferred;
+  consultation.generated = memoText;
   byId('contacts').replaceChildren(...contacts.map(renderContact));
-  byId('consult-status').textContent = '相談先とメモを表示しました。';
-  byId('memo').value = `「${message}」のことで相談したいです。\n${topics[topic].firstQuestion}。\n\n相談先に伝えたいことがあれば、ここに書き足せます。`;
+  if (topic === 'foreign') {
+    if (selected.includes('今日食べるものの用意が難しい')) {
+      byId('contacts').prepend(element('p', 'panel', t('今日の食べ物が足りないときは、相談の最初にそのことを伝えて、今日利用できる食料支援を尋ねてください。')));
+    }
+    byId('contacts').append(element('p', 'support-followup', t('必要な場合は、大学の留学生窓口や学生相談室にも、学費・生活費・学内支援について相談できます。')));
+  }
+  byId('consult-status').textContent = t('相談先とメモを表示しました。');
   byId('memo-panel').hidden = false;
+  byId('memo-japanese-label').hidden = japaneseMemo.hidden = siteLanguage !== 'en';
+  byId('ai-panel').hidden = !localAi || topic === 'foreign' || siteLanguage !== 'ja';
   byId('ai-consent').checked = false;
   byId('ai-memo').disabled = true;
   byId('ai-status').textContent = '';
@@ -382,11 +427,11 @@ async function assistMemo() {
   }
 }
 
-byId('stock-list').append(...allFoods.filter((food) => !pantryStaples.includes(food)).map((food) => checkbox('stock', food)));
-byId('exclude-list').append(...allFoods.map((food) => checkbox('exclude', food)));
-byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').join('、');
-byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(topic.label, key)));
-byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(town, town)));
+byId('stock-list').append(...allFoods.filter((food) => !pantryStaples.includes(food)).map((food) => checkbox('stock', food, t(food))));
+byId('exclude-list').append(...allFoods.map((food) => checkbox('exclude', food, t(food))));
+byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
+byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(t(topic.label), key)));
+byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
 
 mealForm.addEventListener('submit', (event) => { event.preventDefault(); planMeals(); });
 byId('food-search').addEventListener('input', filterFoodOptions);
@@ -395,8 +440,26 @@ byId('print-menu').addEventListener('click', () => printMeals(activePlan.meals, 
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 consultForm.addEventListener('submit', (event) => { event.preventDefault(); showConsultation(); });
 byId('topic').addEventListener('change', renderCircumstances);
-consultForm.elements.region.addEventListener('change', () => {
-  byId('town-label').hidden = consultForm.elements.region.value !== 'nishitokyo';
+consultForm.elements.region.addEventListener('change', renderTownField);
+consultForm.elements.older.addEventListener('change', renderTownField);
+byId('foreign-support').addEventListener('click', () => {
+  consultForm.elements.topic.value = 'foreign';
+  renderCircumstances();
+  consultForm.elements.topic.focus();
+});
+document.addEventListener('kurashi-language-change', () => {
+  for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
+    input.nextElementSibling.textContent = t(input.value);
+  }
+  byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
+  for (const option of consultForm.elements.topic.options) option.textContent = t(topics[option.value].label);
+  for (const option of byId('town').options) option.textContent = t(option.value || '選ばずに探す');
+  byId('budget-note').textContent = t(ingredientPriceNote);
+  filterFoodOptions();
+  renderPlan();
+  renderFavorites();
+  renderCircumstances();
+  renderConsultation();
 });
 byId('ai-consent').addEventListener('change', (event) => {
   byId('ai-memo').disabled = !event.target.checked || !!consultation?.pending;
@@ -413,14 +476,17 @@ fetch('data/ingredient_prices.json').then((response) => {
 }).then((prices) => {
   ingredientPrices = prices;
   mealForm.elements.budget.disabled = false;
-  byId('budget-note').textContent = '調味料なども含めた使用分の目安です。お店や時期によって変わります。';
+  ingredientPriceNote = '調味料なども含めた使用分の目安です。お店や時期によって変わります。';
+  byId('budget-note').textContent = t(ingredientPriceNote);
   renderPlan();
   renderFavorites();
 }).catch(() => {
-  byId('budget-note').textContent = '食材費を読み込めませんでした。人数や調理時間で献立を探せます。';
+  ingredientPriceNote = '食材費を読み込めませんでした。人数や調理時間で献立を探せます。';
+  byId('budget-note').textContent = t(ingredientPriceNote);
 });
 if (['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol !== 'file:') {
   fetch('/api/status').then((response) => response.json()).then(({ ai }) => {
-    byId('ai-panel').hidden = ai !== true;
+    localAi = ai === true;
+    if (consultation) byId('ai-panel').hidden = !localAi || consultation.topic === 'foreign' || siteLanguage !== 'ja';
   }).catch(() => {});
 }

@@ -85,5 +85,5 @@ function selectMeals(candidates, count, history, preferFewer, discover, heldMeal
 }
 
 function formatQuantity(quantity, unit) {
-  return `${Math.round(quantity * 100) / 100}${unit}`;
+  return `${Math.round(quantity * 100) / 100}${t(unit)}`;
 }

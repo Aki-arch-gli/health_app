@@ -40,6 +40,11 @@ const mentalHealth = {
 };
 
 const topics = {
+  foreign: {
+    label: '外国人・留学生の暮らし',
+    options: ['食費や家賃が心配', '今日食べるものの用意が難しい', '手続き・学校・仕事の相談先が分からない', '日本語で相談するのが難しい', '在留資格や在留手続きが分からない'],
+    firstQuestion: '使える支援と、希望する言語で相談する方法を教えてください',
+  },
   money: {
     label: '食費・生活費',
     options: ['食費が足りない', '日々の支払いが心配', '支援の利用方法を知りたい'],
@@ -76,11 +81,51 @@ const followupQuestions = {
   privacy: '相談した内容は、どの範囲で共有されますか',
 };
 
-function supportContacts(topic, local, town, forOlder) {
+function foreignSupport(region, needsImmigrationHelp) {
+  const contacts = [];
+  if (region === 'nishitokyo') {
+    contacts.push({
+      title: '西東京市多文化共生センター',
+      description: '日本での生活や手続きについて相談できます。通訳できる曜日・言語は市の案内で確認できます。',
+      phones: [['042-461-0381', '']],
+      url: 'https://www.city.nishitokyo.lg.jp/kurasi/siminsodan/foreign.html',
+      urlEn: 'https://www.city.nishitokyo.lg.jp/english/introduction/Multilingualconsultation.html',
+      link: '通訳や受付時間を確認',
+    });
+  }
+  if (region === 'nishitokyo' || region === 'tokyo') {
+    contacts.push({
+      title: '東京都多言語相談ナビ（TMC Navi）',
+      description: '東京都に住む外国人が生活の困りごとを相談できます。平日10時〜16時。通話は無料です。',
+      phones: [['0120-142-142', '']],
+      url: 'https://www.seikatubunka.metro.tokyo.lg.jp/chiiki_tabunka/tabunka/tabunkasuishin/0000001565',
+      link: '通訳や受付時間を確認',
+    });
+  }
+  contacts.push({
+    title: '外国人生活支援ポータルサイト',
+    description: '全国向け。生活・仕事・医療・行政手続きの情報を、言語を選んで読めます。',
+    url: 'https://www.moj.go.jp/isa/support/portal/',
+    link: '言語を選んでガイドを読む',
+  });
+  if (needsImmigrationHelp) {
+    contacts.push({
+      title: '在留手続きの相談（FRESC）',
+      description: '東京の外国人在留支援センターで、在留資格や手続きの相談を予約できます。',
+      url: 'https://www.moj.go.jp/isa/support/fresc/fresc_2.1.html',
+    });
+  }
+  return contacts;
+}
+
+function supportContacts(topic, region, town, forOlder, selected) {
+  if (topic === 'foreign') return foreignSupport(region, selected.includes('在留資格や在留手続きが分からない'));
+  const local = region === 'nishitokyo';
   const center = centers.find((entry) => entry.area.includes(town));
   const localCenter = center ? {
     ...center,
-    description: `担当地区は${center.area.join('・')}です。`,
+    description: '担当地区は{0}です。',
+    areaNames: center.area,
   } : {
     title: '西東京市 地域包括支援センター',
     description: '町名ごとの担当窓口を確認できます。担当が分からないときは市の高齢者支援課に相談できます。',

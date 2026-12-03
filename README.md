@@ -76,11 +76,13 @@ Windowsのエクスプローラーで「試用版を開始.cmd」をダブルク
 
 ## GitHub Pagesでの公開と更新
 
-[暮らしの食卓の公開サイト](https://aki-arch-gli.github.io/health_app/)では、写真付きの献立検索、食材費の目安、近隣の外食検索、生活相談の窓口案内、ブラウザー内の献立保存を登録なしで使えます。5タブと会員機能を含む統合版は `app.py` から起動します。
+[暮らしの食卓の公開サイト](https://aki-arch-gli.github.io/health_app/)では、日本語と英語で、写真付きの献立検索、食材費の目安、近隣の外食検索、生活相談の窓口案内、ブラウザー内の献立保存を登録なしで使えます。英語版を直接案内する場合は、URLの末尾に `?lang=en` を付けます。5タブと会員機能を含む統合版は `app.py` から起動します。
+
+「外国人・留学生の相談先を探す」では、地域によって西東京市・東京都・全国向けの相談先を案内します。希望する言語を選択でき、英語表示でも窓口で見せる日本語のメモを作れます。外食の位置図では番号から店舗の詳細に移動し、Google マップで徒歩ルートを確認できます。
 
 初回のみ GitHub のリポジトリで「Settings」→「Pages」→「Build and deployment」の「Source」を「GitHub Actions」にします。「Actions」から「Publish the public website」を実行できます。
 
-公開ページの本文は `index.html`、見た目は `style.css`、献立データは `recipes.js`、食材費は `data/ingredient_prices.json`、外食情報は `data/dining_directory.json` を編集します。`main` に変更が入るとワークフローが実行され、同じ公開URLに反映されます。「Actions」で実行が緑のチェックになったことを確認し、公開URLを再読み込みしてください。公開処理にはウェブサイト用に指定したファイルを使用します。
+公開ページの本文は `index.html`、見た目は `style.css`、献立データは `recipes.js`、英語の文言は `i18n.js`、食材費は `data/ingredient_prices.json`、外食情報は `data/dining_directory.json` を編集します。`main` に変更が入るとワークフローが実行され、同じ公開URLに反映されます。「Actions」で実行が緑のチェックになったことを確認し、公開URLを再読み込みしてください。公開処理にはウェブサイト用に指定したファイルを使用します。
 
 ローカルで同じブラウザー版を確認するには、このフォルダで `python serve.py` を起動します。
 
