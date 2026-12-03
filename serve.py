@@ -18,8 +18,14 @@ ASSETS = {
     "/planner.js": ("planner.js", "text/javascript; charset=utf-8"),
     "/support.js": ("support.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-    "/assets/dinner-hero.jpg": ("assets/dinner-hero.jpg", "image/jpeg"),
+    "/dining.js": ("dining.js", "text/javascript; charset=utf-8"),
 }
+for name in ("dinner-hero", "fish_grilled", "fish_simmered", "chicken_dish", "pork_dish", "default", "pot_dish", "tofu_dish"):
+    path = f"assets/{name}.jpg"
+    ASSETS[f"/{path}"] = (path, "image/jpeg")
+for name in ("ingredient_prices", "dining_directory"):
+    path = f"data/{name}.json"
+    ASSETS[f"/{path}"] = (path, "application/json; charset=utf-8")
 
 with (ROOT / "data" / "support_directory.json").open(encoding="utf-8") as source:
     SUPPORT = json.load(source)

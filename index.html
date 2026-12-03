@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="今夜の献立を探し、食や暮らしの困りごとを地域の相談先につなげるアプリ。">
   <title>暮らしの食卓 | 献立と生活相談</title>
   <link rel="stylesheet" href="style.css">
@@ -11,6 +12,7 @@
   <script src="planner.js" defer></script>
   <script src="support.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="dining.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">本文へ移動</a>
@@ -19,6 +21,7 @@
       <a class="brand" href="#main"><span class="brand-mark" aria-hidden="true">食</span>暮らしの食卓</a>
       <nav aria-label="メインメニュー">
         <a href="#meal">献立</a>
+        <a href="#dining">外食</a>
         <a href="#consult">生活相談</a>
         <a href="#saved">保存した献立</a>
       </nav>
@@ -57,6 +60,10 @@
           <label>何日分
             <select name="count"><option value="1">今夜の夕食</option><option value="7">1週間の夕食</option></select>
           </label>
+          <label>食材費の上限（1人1食・円）
+            <input type="number" name="budget" inputmode="numeric" min="1" step="1" placeholder="例 300" disabled>
+          </label>
+          <p class="muted small" id="budget-note">目安の価格を読み込んでいます。</p>
           <details id="stock-settings">
             <summary>家にある食材・使わない食材</summary>
             <label>食材名で絞る<input type="search" id="food-search" placeholder="豆腐、卵など"></label>
@@ -80,6 +87,35 @@
             <button class="button secondary" id="print-menu" type="button">献立カードを印刷</button>
           </div>
           <div id="buying-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="dining" class="section" aria-labelledby="dining-heading">
+      <div class="section-intro">
+        <h2 id="dining-heading">近くの外食を探す</h2>
+        <p>西東京市と近隣の登録店から、予算に合うメニュー例を探せます。</p>
+      </div>
+      <div class="meal-layout">
+        <form id="dining-form" class="panel controls">
+          <label>検索の出発点<select name="station" id="dining-station" disabled></select></label>
+          <div class="field-pair">
+            <label>範囲
+              <select name="radius"><option value="1">1km以内</option><option value="2" selected>2km以内</option><option value="3">3km以内</option><option value="5">5km以内</option></select>
+            </label>
+            <label>予算（税込・円）
+              <input type="number" name="ceiling" inputmode="numeric" min="1" step="1" placeholder="例 600">
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="vegetables"> 野菜料理付き・野菜を使ったメニュー</label>
+          <button class="button primary full" type="submit" disabled>この条件で外食を探す</button>
+          <button class="button secondary" id="dining-locate" type="button" disabled>現在地から探す</button>
+          <p class="muted small">現在地はこのページ内の距離計算に使います。駅を選べば現在地の利用をやめられます。</p>
+        </form>
+        <div class="result">
+          <p id="dining-status" role="status">店舗情報を読み込んでいます。</p>
+          <div id="dining-results"></div>
+          <a id="dining-fallback" class="quiet-link" href="https://www.google.com/maps/search/?api=1&amp;query=手頃な価格+定食">周辺のお店をGoogle マップで探す</a>
         </div>
       </div>
     </section>

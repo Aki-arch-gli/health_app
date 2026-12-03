@@ -11,6 +11,20 @@ let history = [];
 let checkedItems = new Set();
 let favorites = loadFavorites();
 let consultation;
+let ingredientPrices;
+
+const mainPhotos = {
+  salmon: ['fish_grilled.jpg', '焼き魚'],
+  'mackerel-onion': ['fish_simmered.jpg', '魚の煮物'],
+  'mackerel-tomato': ['fish_simmered.jpg', '魚料理'],
+  'cod-carrot': ['fish_simmered.jpg', '魚料理'],
+  'chicken-ginger': ['chicken_dish.jpg', '鶏肉料理'],
+  'purchased-chicken': ['chicken_dish.jpg', '鶏肉料理'],
+  'pork-cabbage': ['pork_dish.jpg', '豚肉料理'],
+  'egg-tomato': ['default.jpg', '家庭の献立'],
+  'egg-spinach': ['default.jpg', '家庭の献立'],
+  chickpeas: ['pot_dish.jpg', '煮込み料理'],
+};
 
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -97,7 +111,12 @@ function planMeals(discover = false) {
   const people = Number(form.get('people'));
   const count = Number(form.get('count'));
   const shopping = form.get('shopping');
-  const candidates = candidatesFor({ limit, stock, excluded, noShopping: shopping === 'none' });
+  const budget = form.get('budget') ? Number(form.get('budget')) : null;
+  const candidates = candidatesFor({ limit, stock, excluded, noShopping: shopping === 'none' }).filter((meal) => {
+    if (budget === null) return true;
+    const cost = mealCost(meal, ingredientPrices);
+    return cost !== null && cost <= budget;
+  });
   const previous = activePlan?.meals[0];
   const held = discover && count === 1 && previous && candidates.length > 1 ? previous : null;
   const meals = selectMeals(candidates, count, history, shopping === 'less', discover, held);
@@ -128,10 +147,21 @@ function dishInstructions(dish, people) {
 
 function mealCard(meal, people, title) {
   const card = element('article', 'panel menu-card');
+  const [file, subject] = mainPhotos[meal.main.id] ?? ['tofu_dish.jpg', '豆腐料理'];
+  const figure = element('figure', 'meal-photo');
+  const photo = element('img');
+  photo.src = 'assets/' + file;
+  photo.alt = subject + 'の参考写真';
+  photo.loading = 'lazy';
+  figure.append(photo, element('figcaption', 'muted small', subject + 'の参考写真'));
+  const cost = mealCost(meal, ingredientPrices);
+  const summary = [people + '人分', '約' + meal.minutes + '分'];
+  if (cost !== null) summary.push('食材費の目安 1人約' + cost + '円');
   card.append(
     element('p', 'menu-kicker', title),
     element('h3', 'menu-title', meal.main.title),
-    element('p', 'menu-meta muted', `${people}人分 · 約${meal.minutes}分`),
+    element('p', 'menu-meta muted', summary.join(' · ')),
+    figure,
     dishList(meal),
   );
   const details = element('details');
@@ -164,7 +194,7 @@ function renderPlan() {
   const { meals, people, count, candidates, stock } = activePlan;
   const status = byId('meal-status');
   status.textContent = meals.length === 0
-    ? '条件に合う献立が見つかりませんでした。使える食材や調理時間を変更すると、候補を探し直せます。'
+    ? '条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。'
     : meals.length < count
       ? `条件に合う夕食を${meals.length}日分表示しました。主菜が重ならない候補を選んでいます。`
       : '';
@@ -377,6 +407,18 @@ byId('saved-title').tabIndex = -1;
 planMeals();
 renderCircumstances();
 renderFavorites();
+fetch('data/ingredient_prices.json').then((response) => {
+  if (!response.ok) throw new Error('Ingredient prices unavailable');
+  return response.json();
+}).then((prices) => {
+  ingredientPrices = prices;
+  mealForm.elements.budget.disabled = false;
+  byId('budget-note').textContent = '調味料なども含めた使用分の目安です。お店や時期によって変わります。';
+  renderPlan();
+  renderFavorites();
+}).catch(() => {
+  byId('budget-note').textContent = '食材費を読み込めませんでした。人数や調理時間で献立を探せます。';
+});
 if (['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol !== 'file:') {
   fetch('/api/status').then((response) => response.json()).then(({ ai }) => {
     byId('ai-panel').hidden = ai !== true;

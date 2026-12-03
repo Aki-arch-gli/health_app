@@ -68,7 +68,7 @@ h3 { font-size: 1.15rem; line-height: 1.45; }
 .small { font-size: .86rem; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 label, legend { font-weight: 700; }
-select, textarea, input[type="search"] { display: block; width: 100%; background: #fcfbf5; border: 1px solid #b8c1b2; border-radius: 9px; padding: .55rem .65rem; margin-top: .25rem; min-height: 44px; }
+select, textarea, input[type="search"], input[type="number"] { display: block; width: 100%; background: #fcfbf5; border: 1px solid #b8c1b2; border-radius: 9px; padding: .55rem .65rem; margin-top: .25rem; min-height: 44px; }
 textarea { resize: vertical; }
 details { border-top: 1px solid var(--line); }
 summary { min-height: 44px; padding: .65rem 0 .5rem; font-weight: 750; color: var(--green); }
@@ -88,6 +88,11 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .menu-kicker { color: var(--rust); font-size: .81rem; font-weight: 800; margin-bottom: .25rem; }
 .menu-title { font-size: clamp(1.18rem, 2.75vw, 1.55rem); font-weight: 800; }
 .menu-meta { margin: .4rem 0 .8rem; }
+.meal-photo { margin: 0 0 .8rem; }
+.meal-photo img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 12px; }
+.meal-photo figcaption { margin-top: .25rem; }
+.dining-menu { padding-left: 1.25rem; }
+.dining-menu a { margin-left: .55em; }
 .dish-list { margin: 0 0 .7rem; display: grid; gap: .3rem; }
 .dish-line { display: grid; grid-template-columns: 3em 1fr; gap: .4rem; }
 .dish-line dt { font-size: .88rem; color: var(--muted); font-weight: 700; }

@@ -1,6 +1,19 @@
 const mealRoles = ['staple', 'main', 'side'];
 const mealLabels = { staple: '主食', main: '主菜', side: '副菜' };
 
+function mealCost(meal, prices) {
+  if (!prices) return null;
+  let total = 0;
+  for (const role of mealRoles) {
+    for (const [name, quantity, unit] of meal[role].ingredients) {
+      const unitPrice = prices[name]?.[unit];
+      if (!Number.isFinite(unitPrice)) return null;
+      total += quantity * unitPrice;
+    }
+  }
+  return Math.round(total);
+}
+
 function mealKey(meal) {
   return mealRoles.map((role) => meal[role].id).join('/');
 }

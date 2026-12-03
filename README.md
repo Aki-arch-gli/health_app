@@ -74,7 +74,15 @@ Windowsのエクスプローラーで「試用版を開始.cmd」をダブルク
 
 [西東京市の地域包括支援センター一覧](https://www.city.nishitokyo.lg.jp/kenko_hukusi/koreisyasien/chiikihoukatu.html)
 
-`index.html` は既存のブラウザー簡易版です。5タブと会員機能を含む統合版は `app.py` から起動します。
+## GitHub Pagesでの公開と更新
+
+[暮らしの食卓の公開サイト](https://aki-arch-gli.github.io/health_app/)では、写真付きの献立検索、食材費の目安、近隣の外食検索、生活相談の窓口案内、ブラウザー内の献立保存を登録なしで使えます。5タブと会員機能を含む統合版は `app.py` から起動します。
+
+初回のみ GitHub のリポジトリで「Settings」→「Pages」→「Build and deployment」の「Source」を「GitHub Actions」にします。「Actions」から「Publish the public website」を実行できます。
+
+公開ページの本文は `index.html`、見た目は `style.css`、献立データは `recipes.js`、食材費は `data/ingredient_prices.json`、外食情報は `data/dining_directory.json` を編集します。`main` に変更が入るとワークフローが実行され、同じ公開URLに反映されます。「Actions」で実行が緑のチェックになったことを確認し、公開URLを再読み込みしてください。公開処理にはウェブサイト用に指定したファイルを使用します。
+
+ローカルで同じブラウザー版を確認するには、このフォルダで `python serve.py` を起動します。
 
 ## 写真素材
 
