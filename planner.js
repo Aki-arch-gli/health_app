@@ -1,24 +1,34 @@
 const mealRoles = ['staple', 'main', 'side'];
 const mealLabels = { staple: '主食', main: '主菜', side: '副菜' };
 
-function mealCost(meal, prices) {
+function estimateCost(items, prices) {
   if (!prices) return null;
   let total = 0;
-  for (const role of mealRoles) {
-    for (const [name, quantity, unit] of meal[role].ingredients) {
-      const unitPrice = prices[name]?.[unit];
-      if (!Number.isFinite(unitPrice)) return null;
-      total += quantity * unitPrice;
-    }
+  for (const { name, quantity, unit } of items) {
+    const unitPrice = prices[name]?.[unit];
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
+    total += quantity * unitPrice;
   }
-  return Math.round(total);
+  return Math.max(0, Math.ceil(total - 1e-8));
+}
+
+function mealCost(meal, prices, stock = emptyStock) {
+  return estimateCost(groceries([meal], 1, stock), prices);
 }
 
 function mealKey(meal) {
   return mealRoles.map((role) => meal[role].id).join('/');
 }
 
-function groceries(meals, people, stock) {
+function sideVegetableGrams(meal) {
+  return meal.side.ingredients
+    .filter(([name, , unit]) => unit === 'g' && vegetableIngredients.has(name))
+    .reduce((sum, [, grams]) => sum + grams, 0);
+}
+
+const emptyStock = new Set();
+
+function groceries(meals, people, stock = emptyStock) {
   const list = new Map();
   for (const meal of meals) {
     for (const role of mealRoles) {
@@ -33,8 +43,10 @@ function groceries(meals, people, stock) {
   return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 }
 
-function candidatesFor({ limit, stock, excluded, noShopping }) {
+function candidatesFor({ limit, stock, excluded, noShopping, noHeat }) {
   const choices = Object.fromEntries(mealRoles.map((role) => [role, recipes[role].filter((dish) =>
+    (!noHeat || noHeatRecipes.has(dish.id)) &&
+    (noHeat || dish.id !== 'bread-ready') &&
     dish.ingredients.every(([name]) => !excluded.has(name) && (!noShopping || stock.has(name))),
   )]));
   const candidates = [];
@@ -57,23 +69,25 @@ function candidatesFor({ limit, stock, excluded, noShopping }) {
   return candidates;
 }
 
-function selectMeals(candidates, count, history, preferFewer, discover, heldMeal) {
+function selectMeals(candidates, count, history, preferFewer, previous = []) {
   const selected = [];
   const usedMains = new Set();
   const sides = new Set();
   const groups = new Set();
   const recentMains = new Set(history.slice(-14).map((key) => key.split('/')[1]));
   const recentMeals = new Set(history);
-  const pool = candidates.filter((meal) => !heldMeal || mealKey(meal) !== mealKey(heldMeal));
+  const previousMeals = new Set(previous.map(mealKey));
   for (let index = 0; index < count; index += 1) {
     const score = (meal) => (
       (groups.has(meal.main.group) ? 6 : 0)
       + (sides.has(meal.side.id) ? 4 : 0)
       + (recentMeals.has(mealKey(meal)) ? 30 : 0)
-      + (recentMains.has(meal.main.id) ? (discover ? 35 : 7) : 0)
+      + (recentMains.has(meal.main.id) ? (previous.length ? 35 : 7) : 0)
       + (preferFewer ? meal.missing * 5 : 0)
     );
-    const pick = pool.filter((meal) => !usedMains.has(meal.main.id))
+    const remaining = candidates.filter((meal) => !usedMains.has(meal.main.id));
+    const newChoices = previous.length ? remaining.filter((meal) => !previousMeals.has(mealKey(meal))) : remaining;
+    const pick = (newChoices.length ? newChoices : remaining)
       .reduce((best, meal) => !best || score(meal) < score(best) ? meal : best, null);
     if (!pick) break;
     selected.push(pick);

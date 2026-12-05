@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="今夜の献立を探し、食や暮らしの困りごとを地域の相談先につなげるアプリ。">
-  <title>暮らしの食卓 | 献立と生活相談</title>
+  <meta name="description" content="予算、時間、家にある食材から、今日の食事を選ぶための献立アプリ。">
+  <title>暮らしの食卓 | 予算と時間で選べる献立</title>
   <link rel="stylesheet" href="style.css">
   <script src="i18n.js" defer></script>
   <script src="recipes.js" defer></script>
@@ -21,9 +21,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="#main"><span class="brand-mark" aria-hidden="true">食</span>暮らしの食卓</a>
       <nav aria-label="メインメニュー">
-        <a href="#meal">献立</a>
-        <a href="#dining">外食</a>
-        <a href="#consult">生活相談</a>
+        <a href="#meal">献立を探す</a>
         <a href="#saved">保存した献立</a>
       </nav>
       <label class="language" for="language-choice">言語 / Language
@@ -34,60 +32,63 @@
   <main id="main" class="wrap">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="section-label"><span></span> 食と暮らしのサポート</p>
-        <h1 id="hero-title">今日の食卓を、<br>無理なく整える。</h1>
-        <p>家にある食材から、今夜つくれそうな一食を。<br class="desktop-break">買い物や暮らしの困りごとは、地域の相談先へ。</p>
-        <div class="actions">
-          <a class="button primary" href="#meal">今夜の献立を探す <span aria-hidden="true">↓</span></a>
-          <a class="quiet-link" href="#consult">生活の相談先を探す <span aria-hidden="true">↗</span></a>
-        </div>
+        <h1 id="hero-title">今日の食事を、無理なく選ぶ</h1>
+        <p>予算と時間に合わせて、主食・主菜・副菜の組み合わせを探せます。</p>
       </div>
-      <img class="hero-photo" src="assets/dinner-hero.jpg" alt="焼き鮭、ご飯、青菜、みそ汁を並べた食卓" width="1200" height="800" fetchpriority="high">
     </section>
 
     <section id="meal" class="section" aria-labelledby="meal-heading">
       <div class="section-intro">
         <h2 id="meal-heading">献立を探す</h2>
-        <p>人数と時間を選ぶと、主食・主菜・副菜を組み合わせます。</p>
       </div>
       <div class="meal-layout">
         <form id="meal-form" class="panel controls">
-          <h3>今日の条件</h3>
           <div class="field-pair">
             <label>人数
               <select name="people"><option value="1">1人分</option><option value="2">2人分</option><option value="3">3人分</option><option value="4">4人分</option><option value="5">5人分</option><option value="6">6人分</option></select>
             </label>
             <label>調理時間の目安
-              <select name="limit"><option value="15">15分以内</option><option value="20" selected>20分以内</option><option value="25">25分以内</option><option value="40">40分以内</option></select>
+              <select name="limit"><option value="10">10分以内</option><option value="15">15分以内</option><option value="20" selected>20分以内</option><option value="25">25分以内</option><option value="40">40分以内</option></select>
             </label>
           </div>
-          <label>何日分
-            <select name="count"><option value="1">今夜の夕食</option><option value="7">1週間の夕食</option></select>
-          </label>
+          <div class="field-pair">
+            <label>何日分
+              <select name="count"><option value="1">今夜の夕食</option><option value="7">1週間の夕食</option></select>
+            </label>
+            <label>調理方法
+              <select name="preparation"><option value="any">指定なし</option><option value="no-heat">加熱なし</option></select>
+            </label>
+          </div>
           <label>食材費の上限（1人1食・円）
-            <input type="number" name="budget" inputmode="numeric" min="1" step="1" placeholder="例 300" disabled>
+            <input type="number" name="budget" inputmode="numeric" min="0" max="100000" step="1" placeholder="例 300" aria-describedby="budget-note" disabled>
+          </label>
+          <label>予算の対象
+            <select name="budgetBasis" disabled><option value="all">使う食材すべて</option><option value="extra">買い足す食材だけ</option></select>
           </label>
           <p class="muted small" id="budget-note">目安の価格を読み込んでいます。</p>
           <details id="stock-settings">
             <summary>家にある食材・使わない食材</summary>
             <label>食材名で絞る<input type="search" id="food-search" placeholder="豆腐、卵など"></label>
-            <p class="muted">必要な量がある食材を選んでください。</p>
+            <p class="muted">選んだ人数・日数に必要な量が家にある食材を選んでください。</p>
             <fieldset><legend>家にある食材</legend><div id="stock-list" class="option-grid"></div></fieldset>
             <label class="check"><input type="checkbox" name="pantry" checked> 基本の調味料は家にある</label>
             <p class="muted small" id="pantry-names"></p>
             <fieldset><legend>好みで使わない食材</legend><div id="exclude-list" class="option-grid"></div></fieldset>
+            <label>買い足し
+              <select name="shopping"><option value="any">指定なし</option><option value="less">なるべく少なく</option><option value="none">買い足しなし</option></select>
+            </label>
           </details>
-          <label>買い足し
-            <select name="shopping"><option value="any">指定なし</option><option value="less">なるべく少なく</option><option value="none">買い足しなし</option></select>
-          </label>
           <button class="button primary full" type="submit">この条件で探す <span aria-hidden="true">→</span></button>
-          <p class="muted small">調理時間は炊飯を除いた目安です。療養食や食物アレルギーの判断は、専門職や商品の原材料表示で確認してください。</p>
+          <a class="quiet-link" href="#other-options">今日は自炊が難しい</a>
+          <p class="muted small">時間は1人分の目安で、炊飯は含みません。材料を除く機能は好みで使わない食材向けです。アレルギーがある場合は商品の表示などを確認してください。</p>
         </form>
         <div id="meal-result" class="result" aria-label="献立の結果">
+          <h3 id="meal-result-heading" tabindex="-1">献立の候補</h3>
           <p id="meal-status" role="status"></p>
+          <div id="meal-recovery"></div>
           <div id="menus"></div>
           <div id="menu-actions" class="actions" hidden>
-            <button class="button secondary" id="discover" type="button">別の献立を探す</button>
+            <button class="button secondary" id="discover" type="button">同じ条件で別の献立</button>
             <button class="button secondary" id="print-menu" type="button">献立カードを印刷</button>
           </div>
           <div id="buying-list"></div>
@@ -95,9 +96,27 @@
       </div>
     </section>
 
-    <section id="dining" class="section" aria-labelledby="dining-heading">
+    <section id="saved" class="section" aria-labelledby="saved-title">
       <div class="section-intro">
-        <h2 id="dining-heading">近くの外食を探す</h2>
+        <h2 id="saved-title">保存した献立</h2>
+        <p>このブラウザーで、また作りたい夕食を見返せます。</p>
+      </div>
+      <div id="favorites" class="favorites"></div>
+    </section>
+
+    <section id="other-options" class="section" aria-labelledby="other-heading">
+      <div class="section-intro">
+        <h2 id="other-heading">今日は自炊が難しい</h2>
+        <div class="actions">
+          <a class="button secondary" href="#dining">予算内の外食を探す</a>
+          <a class="quiet-link" href="#consult" data-support-topic="money">食費や食材の用意を相談する</a>
+        </div>
+      </div>
+    </section>
+
+    <details id="dining" class="section supplementary">
+      <summary><h2 id="dining-heading">近くの外食を探す</h2></summary>
+      <div class="section-intro">
         <p>西東京市と近隣の登録店から、予算に合うメニュー例を探せます。</p>
       </div>
       <div class="meal-layout">
@@ -129,11 +148,11 @@
           <a id="dining-fallback" class="quiet-link" href="https://www.google.com/maps/search/?api=1&amp;query=手頃な価格+定食">周辺のお店をGoogle マップで探す</a>
         </div>
       </div>
-    </section>
+    </details>
 
-    <section id="consult" class="section consult-section" aria-labelledby="consult-heading">
+    <details id="consult" class="section supplementary consult-section">
+      <summary><h2 id="consult-heading">食費や食事の用意の相談先</h2></summary>
       <div class="section-intro">
-        <h2 id="consult-heading">暮らしの困りごとを相談する</h2>
         <p>心配なことを選ぶと、相談先と、電話などで伝えるためのメモを表示します。</p>
         <button class="button secondary" type="button" id="foreign-support">外国人・留学生の相談先を探す</button>
       </div>
@@ -178,15 +197,7 @@
           </aside>
         </div>
       </div>
-    </section>
-
-    <section id="saved" class="section" aria-labelledby="saved-title">
-      <div class="section-intro">
-        <h2 id="saved-title">保存した献立</h2>
-        <p>このブラウザーで、また作りたい夕食を見返せます。</p>
-      </div>
-      <div id="favorites" class="favorites"></div>
-    </section>
+    </details>
   </main>
   <section id="print-sheet" aria-label="印刷用献立カード"></section>
   <footer class="site-footer"><div class="wrap footer-inner"><span>暮らしの食卓</span><a href="#main">ページの先頭へ ↑</a></div></footer>

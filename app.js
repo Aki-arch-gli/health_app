@@ -102,27 +102,39 @@ function remember(meals) {
   }
 }
 
-function planMeals(discover = false) {
+function mealFilters() {
   const form = new FormData(mealForm);
   const stock = new Set(form.getAll('stock'));
   // Water is available independently of the optional pantry setting.
   stock.add('水');
   if (form.has('pantry')) pantryStaples.forEach((name) => stock.add(name));
-  const excluded = new Set(form.getAll('exclude'));
-  const limit = Number(form.get('limit'));
-  const people = Number(form.get('people'));
-  const count = Number(form.get('count'));
-  const shopping = form.get('shopping');
-  const budget = form.get('budget') ? Number(form.get('budget')) : null;
-  const candidates = candidatesFor({ limit, stock, excluded, noShopping: shopping === 'none' }).filter((meal) => {
+  return {
+    stock,
+    excluded: new Set(form.getAll('exclude')),
+    limit: Number(form.get('limit')),
+    people: Number(form.get('people')),
+    count: Number(form.get('count')),
+    preferFewer: form.get('shopping') === 'less',
+    noShopping: form.get('shopping') === 'none',
+    noHeat: form.get('preparation') === 'no-heat',
+    budget: form.get('budget') ? Number(form.get('budget')) : null,
+    budgetBasis: form.get('budgetBasis') || 'all',
+  };
+}
+
+function planMeals(discover = false) {
+  const filters = discover ? activePlan.filters : mealFilters();
+  const { stock, budget, budgetBasis, count, preferFewer } = filters;
+  let minimum = Infinity;
+  const candidates = candidatesFor(filters).filter((meal) => {
     if (budget === null) return true;
-    const cost = mealCost(meal, ingredientPrices);
-    return cost !== null && cost <= budget;
+    const cost = mealCost(meal, ingredientPrices, budgetBasis === 'extra' ? stock : undefined);
+    if (cost === null) return false;
+    minimum = Math.min(minimum, cost);
+    return cost <= budget;
   });
-  const previous = activePlan?.meals[0];
-  const held = discover && count === 1 && previous && candidates.length > 1 ? previous : null;
-  const meals = selectMeals(candidates, count, history, shopping === 'less', discover, held);
-  activePlan = { meals, people, stock, count, candidates };
+  const meals = selectMeals(candidates, count, history, preferFewer, discover ? activePlan.meals : []);
+  activePlan = { meals, filters, candidates, minimum };
   checkedItems = new Set();
   remember(meals);
   renderPlan();
@@ -147,7 +159,7 @@ function dishInstructions(dish, people) {
   return block;
 }
 
-function mealCard(meal, people, title) {
+function mealCard(meal, people, title, stock) {
   const card = element('article', 'panel menu-card');
   const [file, subject] = mainPhotos[meal.main.id] ?? ['tofu_dish.jpg', '豆腐料理'];
   const figure = element('figure', 'meal-photo');
@@ -157,8 +169,10 @@ function mealCard(meal, people, title) {
   photo.loading = 'lazy';
   figure.append(photo, element('figcaption', 'muted small', t('{0}の参考写真', t(subject))));
   const cost = mealCost(meal, ingredientPrices);
+  const extra = stock ? mealCost(meal, ingredientPrices, stock) : null;
   const summary = [t('{0}人分', people), t('約{0}分', meal.minutes)];
   if (cost !== null) summary.push(t('食材費の目安 1人約{0}円', cost));
+  if (extra !== null) summary.push(t('買い足し分 1人約{0}円', extra));
   card.append(
     element('p', 'menu-kicker', title),
     element('h3', 'menu-title', dishCopy(meal.main, 0)),
@@ -166,6 +180,11 @@ function mealCard(meal, people, title) {
     figure,
     dishList(meal),
   );
+  const sideWeight = sideVegetableGrams(meal);
+  if (sideWeight) {
+    const foodTip = element('p', 'food-tip', t('副菜に使う野菜・きのこは1人分{0}gです。', sideWeight));
+    card.append(foodTip);
+  }
   const details = element('details');
   details.append(element('summary', '', t('分量と作り方')));
   for (const role of mealRoles) details.append(dishInstructions(meal[role], people));
@@ -193,17 +212,31 @@ function favoriteLabel(button, isSaved) {
 }
 
 function renderPlan() {
-  const { meals, people, count, candidates, stock } = activePlan;
+  const { meals, filters, candidates, minimum } = activePlan;
+  const { people, count, stock, budget, budgetBasis, noHeat, noShopping, limit } = filters;
   const status = byId('meal-status');
   status.textContent = meals.length === 0
     ? t('条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。')
     : meals.length < count
       ? t('条件に合う夕食を{0}日分表示しました。主菜が重ならない候補を選んでいます。', meals.length)
-      : '';
+      : t('調理時間の目安 {0}分以内で検索しました。', limit);
   status.classList.toggle('empty', !meals.length);
+  const recovery = byId('meal-recovery');
+  recovery.replaceChildren();
+  if (!meals.length && Number.isFinite(minimum) && minimum > budget) {
+    const basis = budgetBasis === 'extra' ? '買い足す食材だけ' : '使う食材すべて';
+    recovery.append(element('p', 'small', t('ほかの条件のままだと、{0}の目安は1人{1}円からです。', t(basis), minimum)));
+  } else if (!meals.length && noShopping) {
+    recovery.append(element('p', 'small', t('「買い足しなし」を選んでいます。手持ち食材を確認するか、買い足しの条件を変更できます。')));
+  } else if (!meals.length && noHeat) {
+    recovery.append(element('p', 'small', t('加熱なしで探しています。加熱できる場合は、調理方法の指定を変えると候補が広がります。')));
+  }
+  if (meals.length && noHeat) {
+    recovery.append(element('p', 'small', t('加工品は包装の表示を確認し、そのまま食べられる商品を使ってください。')));
+  }
   const cards = meals.map((meal, index) => {
     const title = count === 1 ? t('今夜の献立') : t('{0}日目の夕食', index + 1);
-    const card = mealCard(meal, people, title);
+    const card = mealCard(meal, people, title, stock);
     const buttons = element('div', 'actions');
     const key = mealKey(meal);
     const otherSides = candidates.filter((candidate) =>
@@ -211,7 +244,7 @@ function renderPlan() {
     );
     if (otherSides.length) {
       const swap = action(t('副菜を替える'), () => {
-        meals[index] = selectMeals(otherSides, 1, history, true, false)[0];
+        meals[index] = selectMeals(otherSides, 1, history, true)[0];
         checkedItems.clear();
         remember([meals[index]]);
         renderPlan();
@@ -229,23 +262,19 @@ function renderPlan() {
   });
   byId('menus').replaceChildren(...cards);
   byId('menu-actions').hidden = !meals.length;
-  byId('discover').disabled = candidates.length < 2;
+  const visibleMeals = new Set(meals.map(mealKey));
+  byId('discover').disabled = !candidates.some((meal) => !visibleMeals.has(mealKey(meal)));
   const list = byId('buying-list');
   list.replaceChildren();
-  const consultLink = link('#consult', t('買い物や食事の用意を相談する'), 'quiet-link');
-  consultLink.addEventListener('click', () => {
-    if (consultForm.elements.topic.value !== 'shopping') {
-      consultForm.elements.topic.value = 'shopping';
-      renderCircumstances();
-    }
-  });
   if (!meals.length) {
-    list.append(consultLink);
+    list.append(link('#other-options', t('外食や食事の支援先を見る'), 'quiet-link'));
     return;
   }
   const panel = element('div', 'panel groceries');
   panel.append(element('h3', '', t('買い足すもの')));
   const items = groceries(meals, people, stock);
+  const amount = estimateCost(items, ingredientPrices);
+  if (amount !== null) panel.append(element('p', 'small muted', t('表示中の{0}食分・{1}人の買い足し使用分 約{2}円', meals.length, people, amount)));
   if (!items.length) panel.append(element('p', 'muted', t('選んだ食材で作れます。必要な量がそろっているか確認してください。')));
   for (const { name, quantity, unit } of items) {
     const key = `${name}/${unit}`;
@@ -257,7 +286,8 @@ function renderPlan() {
     });
     panel.append(label);
   }
-  panel.append(consultLink);
+  list.append(element('p', 'small muted', t('献立の組み合わせは農林水産省の食事バランスガイドを参考にしています。')),
+    link('https://www.maff.go.jp/j/syokuiku/zissen_navi/balance/guide.html', t('食事バランスガイドを読む'), 'quiet-link'));
   list.append(panel);
 }
 
@@ -433,10 +463,20 @@ byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水'
 byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(t(topic.label), key)));
 byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
 
-mealForm.addEventListener('submit', (event) => { event.preventDefault(); planMeals(); });
+mealForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  planMeals();
+  byId('meal-result-heading').focus();
+});
 byId('food-search').addEventListener('input', filterFoodOptions);
-byId('discover').addEventListener('click', () => planMeals(true));
-byId('print-menu').addEventListener('click', () => printMeals(activePlan.meals, activePlan.people, activePlan.stock));
+mealForm.elements.budgetBasis.addEventListener('change', () => {
+  if (mealForm.elements.budgetBasis.value === 'extra') byId('stock-settings').open = true;
+});
+byId('discover').addEventListener('click', () => {
+  planMeals(true);
+  byId('meal-result-heading').focus();
+});
+byId('print-menu').addEventListener('click', () => printMeals(activePlan.meals, activePlan.filters.people, activePlan.filters.stock));
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 consultForm.addEventListener('submit', (event) => { event.preventDefault(); showConsultation(); });
 byId('topic').addEventListener('change', renderCircumstances);
@@ -467,7 +507,28 @@ byId('ai-consent').addEventListener('change', (event) => {
 byId('ai-memo').addEventListener('click', assistMemo);
 byId('saved-title').tabIndex = -1;
 
+for (const sectionId of ['dining', 'consult']) {
+  for (const anchor of document.querySelectorAll('a[href="#' + sectionId + '"]')) {
+    anchor.addEventListener('click', () => {
+      const topic = anchor.dataset.supportTopic;
+      if (topic) {
+        consultForm.elements.topic.value = topic;
+        renderCircumstances();
+      }
+      byId(sectionId).open = true;
+    });
+  }
+}
+function openLinkedPanel() {
+  if (['#dining', '#consult'].includes(location.hash)) {
+    byId(location.hash.slice(1)).open = true;
+  }
+}
+window.addEventListener('hashchange', openLinkedPanel);
+openLinkedPanel();
+
 planMeals();
+consultForm.elements.topic.value = 'money';
 renderCircumstances();
 renderFavorites();
 fetch('data/ingredient_prices.json').then((response) => {
@@ -476,7 +537,8 @@ fetch('data/ingredient_prices.json').then((response) => {
 }).then((prices) => {
   ingredientPrices = prices;
   mealForm.elements.budget.disabled = false;
-  ingredientPriceNote = '調味料なども含めた使用分の目安です。お店や時期によって変わります。';
+  mealForm.elements.budgetBasis.disabled = false;
+  ingredientPriceNote = '試算用の単価で、レシピに使う分だけを計算します。レジで支払う価格はお店や包装の量によって変わります。';
   byId('budget-note').textContent = t(ingredientPriceNote);
   renderPlan();
   renderFavorites();
