@@ -4,10 +4,20 @@ const locateDining = byId('dining-locate');
 const diningStatus = byId('dining-status');
 const diningResults = byId('dining-results');
 const diningCategory = byId('dining-category');
+const streetElement = byId('dining-street');
+const streetButton = byId('street-map-button');
+const streetReset = byId('street-map-reset');
+const streetLegend = byId('street-map-legend');
+const streetStatus = byId('street-map-status');
 let diningDirectory;
 let diningOrigin;
 let locationRequest = 0;
 let diningLoadFailed = false;
+let streetRequested = false;
+let streetLibrary;
+let streetMap;
+let streetMarkers;
+let mapSearch;
 
 function mapsUrl(section, params) {
   return 'https://www.google.com/maps/' + section + '/?' + new URLSearchParams({ api: '1', ...params });
@@ -19,6 +29,21 @@ function diningDistance([latitude, longitude], { lat, lon }) {
   const longitudeTerm = Math.sin((lon - longitude) * radians / 2) ** 2;
   const square = latitudeTerm + longitudeTerm * Math.cos(latitude * radians) * Math.cos(lat * radians);
   return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, square)));
+}
+
+function walkingDirections(place, station) {
+  const origin = station ? { origin: diningDirectory.areas[station].join(',') } : {};
+  return mapsUrl('dir', { ...origin, destination: [place.lat, place.lon].join(','), travelmode: 'walking' });
+}
+
+function restaurantDetails(index, caption) {
+  const id = 'restaurant-' + (index + 1);
+  const anchor = link('#' + id, caption, 'quiet-link');
+  anchor.addEventListener('click', (event) => {
+    event.preventDefault();
+    byId(id)?.focus();
+  });
+  return anchor;
 }
 
 function diningCard({ place, distance, meals }, index, station) {
@@ -34,7 +59,7 @@ function diningCard({ place, distance, meals }, index, station) {
   const actions = element('div', 'actions');
   const coordinates = [place.lat, place.lon].join(',');
   actions.append(
-    link(mapsUrl('dir', { ...(station ? { origin: diningDirectory.areas[station].join(',') } : {}), destination: coordinates, travelmode: 'walking' }), t('Google マップで徒歩ルート'), 'button secondary'),
+    link(walkingDirections(place, station), t('Google マップで徒歩ルート'), 'button secondary'),
     link(mapsUrl('search', { query: coordinates }), t('Google マップで店舗の位置'), 'quiet-link'),
     link(place.url, t('公式の店舗情報'), 'quiet-link'),
   );
@@ -67,9 +92,7 @@ function plotDining(matches, origin, start) {
   });
   function restaurantLink(index) {
     const label = (index + 1) + '. ' + t(matches[index].place.name);
-    const anchor = link('#restaurant-' + (index + 1), label, 'quiet-link');
-    anchor.addEventListener('click', () => byId('restaurant-' + (index + 1)).focus({ preventScroll: true }));
-    return anchor;
+    return restaurantDetails(index, label);
   }
   plot.append(axes, originMarker);
   for (const { x, y, indices } of groups) {
@@ -87,6 +110,142 @@ function plotDining(matches, origin, start) {
   markerList.append(element('p', 'small muted', t('出発点: {0}', start)));
   figure.append(markerList);
 }
+
+function setStreetVisible(visible) {
+  streetElement.hidden = streetLegend.hidden = streetReset.hidden = !visible;
+  byId('dining-plot').hidden = byId('dining-plot-legend').hidden = visible;
+  byId('dining-map').querySelector('.map-selection')?.toggleAttribute('hidden', visible);
+  streetButton.hidden = visible;
+}
+
+function loadLeaflet() {
+  if (streetLibrary) return streetLibrary;
+  const css = document.createElement('link');
+  const js = document.createElement('script');
+  const cdn = 'https://unpkg.com/leaflet@1.9.4/dist/';
+  css.rel = 'stylesheet';
+  css.href = cdn + 'leaflet.css';
+  css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+  js.src = cdn + 'leaflet.js';
+  js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+  const load = (node) => new Promise((resolve, reject) => {
+    node.crossOrigin = 'anonymous';
+    node.addEventListener('load', resolve, { once: true });
+    node.addEventListener('error', reject, { once: true });
+    document.head.append(node);
+  });
+  streetLibrary = Promise.all([load(css), load(js)]).catch((error) => {
+    css.remove();
+    js.remove();
+    streetLibrary = undefined;
+    throw error;
+  });
+  return streetLibrary;
+}
+
+function stopStreetMap() {
+  streetMap?.remove();
+  streetMap = undefined;
+}
+
+function streetUnavailable() {
+  stopStreetMap();
+  streetRequested = false;
+  streetButton.disabled = false;
+  setStreetVisible(false);
+  streetStatus.textContent = t('道路地図を読み込めませんでした。位置図と店舗一覧を引き続き使えます。');
+}
+
+function fitStreetMap() {
+  if (!streetMap || !mapSearch?.matches.length) return;
+  const { origin, matches } = mapSearch;
+  streetMap.fitBounds([origin, ...matches.map(({ place }) => [place.lat, place.lon])],
+    { padding: [30, 30], maxZoom: 16, animate: false });
+}
+
+function renderStreetMap() {
+  if (!streetRequested || !window.L || !byId('dining').open || !mapSearch?.matches.length) return;
+  setStreetVisible(true);
+  const { matches, origin, start, station } = mapSearch;
+  if (!streetMap) {
+    streetMap = L.map(streetElement, { minZoom: 10, maxZoom: 19, scrollWheelZoom: false });
+    streetMap.attributionControl.setPrefix(false);
+    L.control.scale({ imperial: false }).addTo(streetMap);
+    streetMarkers = L.layerGroup().addTo(streetMap);
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      keepBuffer: 1,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    });
+    tiles.on('tileerror', (event) => {
+      event.tile.classList.add('tile-failed');
+    });
+    tiles.on('load', () => {
+      queueMicrotask(() => {
+        if (!streetMap?.hasLayer(tiles)) return;
+        const visibleTiles = tiles.getContainer()?.querySelectorAll('img.leaflet-tile-loaded');
+        if (![...visibleTiles ?? []].some((tile) => !tile.classList.contains('tile-failed'))) streetUnavailable();
+        else streetStatus.textContent = '';
+      });
+    });
+    tiles.addTo(streetMap);
+  }
+  streetMarkers.clearLayers();
+  L.circleMarker(origin, { radius: 9, color: '#fff', weight: 3, fillColor: '#255ca2', fillOpacity: 1 })
+    .bindTooltip(element('span', '', t('出発点: {0}', start))).addTo(streetMarkers);
+  const groups = [];
+  matches.forEach((result, index) => {
+    const point = [result.place.lat, result.place.lon];
+    const nearby = groups.find((group) => diningDistance(group.point, result.place) < .035);
+    if (nearby) nearby.indices.push(index);
+    else groups.push({ point, indices: [index] });
+  });
+  for (const { point, indices } of groups) {
+    const content = element('div', 'street-popup');
+    const titles = [];
+    for (const index of indices) {
+      const { place, meals } = matches[index];
+      const name = t(place.name);
+      const card = element('div', 'street-popup-store');
+      titles.push(name);
+      card.append(element('strong', '', (index + 1) + '. ' + name),
+        element('p', '', t(meals[0].title) + ' · ' + t('{0}円', meals[0].price.toLocaleString('ja-JP'))),
+        restaurantDetails(index, t('店舗とメニューの詳細')),
+        link(walkingDirections(place, station), t('Google マップで徒歩ルート'), 'quiet-link'));
+      content.append(card);
+    }
+    const pin = element('span', 'street-pin-number', String(indices[0] + 1) + (indices.length > 1 ? '+' : ''));
+    L.marker(point, {
+      title: titles.join(' / '),
+      icon: L.divIcon({ html: pin, className: 'street-pin', iconSize: [44, 44] }),
+    }).bindPopup(content, { maxWidth: 225, maxHeight: 235 }).addTo(streetMarkers);
+  }
+  streetMap.invalidateSize({ pan: false });
+  fitStreetMap();
+}
+
+streetButton.addEventListener('click', async () => {
+  streetButton.disabled = true;
+  streetRequested = true;
+  streetStatus.textContent = t('道路地図を読み込んでいます。');
+  try {
+    await loadLeaflet();
+    renderStreetMap();
+    if (!streetMap) streetStatus.textContent = '';
+  } catch {
+    streetUnavailable();
+  } finally {
+    streetButton.disabled = false;
+  }
+});
+streetReset.addEventListener('click', fitStreetMap);
+byId('dining').addEventListener('toggle', () => {
+  if (byId('dining').open) renderStreetMap();
+  else stopStreetMap();
+});
 
 function showDining() {
   const data = new FormData(diningForm);
@@ -113,6 +272,9 @@ function showDining() {
     : t('{0}から、条件に合う登録店はありませんでした。範囲や予算を変えて探せます。', start);
   diningResults.replaceChildren(...matches.map((result, index) => diningCard(result, index, station)));
   plotDining(matches, origin, start);
+  mapSearch = { matches, origin, start, station };
+  if (matches.length) renderStreetMap();
+  else stopStreetMap();
   if (matches.length) diningResults.prepend(element('p', 'muted small dining-prices', t('{0}に確認した公式メニューの税込例です。店舗や時間帯によって変わります。', diningDirectory.checked_on)));
   const terms = [vegetables ? '野菜料理' : '手頃な価格', category || '定食'].join(' ');
   byId('dining-fallback').href = mapsUrl('search', { query: diningOrigin ? terms : terms + ' ' + station });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="予算、時間、家にある食材から、今日の食事を選ぶための献立アプリ。">
+  <meta name="description" content="予算と時間から朝食・昼食・夕食を選ぶための献立アプリ。">
   <title>暮らしの食卓 | 予算と時間で選べる献立</title>
   <link rel="stylesheet" href="style.css">
   <script src="i18n.js" defer></script>
@@ -52,13 +52,16 @@
             </label>
           </div>
           <div class="field-pair">
-            <label>何日分
-              <select name="count"><option value="1">今夜の夕食</option><option value="7">1週間の夕食</option></select>
+            <label>表示する食事
+              <select name="period"><option value="dinner">夕食だけ</option><option value="lunch">昼食だけ</option><option value="breakfast">朝食だけ</option><option value="day">朝・昼・夕の3食</option></select>
             </label>
-            <label>調理方法
-              <select name="preparation"><option value="any">指定なし</option><option value="no-heat">加熱なし</option></select>
+            <label>何日分
+              <select name="count"><option value="1">今日</option><option value="7">1週間</option></select>
             </label>
           </div>
+          <label>調理方法
+            <select name="preparation"><option value="any">指定なし</option><option value="no-heat">加熱なし</option></select>
+          </label>
           <label>食材費の上限（1人1食・円）
             <input type="number" name="budget" inputmode="numeric" min="0" max="100000" step="1" placeholder="例 300" aria-describedby="budget-note" disabled>
           </label>
@@ -99,7 +102,7 @@
     <section id="saved" class="section" aria-labelledby="saved-title">
       <div class="section-intro">
         <h2 id="saved-title">保存した献立</h2>
-        <p>このブラウザーで、また作りたい夕食を見返せます。</p>
+        <p>このブラウザーで、また作りたい献立を見返せます。</p>
       </div>
       <div id="favorites" class="favorites"></div>
     </section>
@@ -135,14 +138,22 @@
           <label class="check"><input type="checkbox" name="vegetables"> 野菜料理付き・野菜を使ったメニュー</label>
           <button class="button primary full" type="submit" disabled>この条件で外食を探す</button>
           <button class="button secondary" id="dining-locate" type="button" disabled>現在地から探す</button>
-          <p class="muted small">現在地はこのページ内の距離計算に使います。駅を選べば現在地の利用をやめられます。</p>
+          <p class="muted small">現在地は距離計算と地図の出発点に使います。駅を選べば現在地の利用をやめられます。</p>
         </form>
         <div class="result">
           <p id="dining-status" role="status">店舗情報を読み込んでいます。</p>
           <figure id="dining-map" class="panel dining-map" hidden>
             <figcaption>外食候補の位置</figcaption>
+            <p class="muted small">道路地図を表示すると、表示する周辺の地図画像をOpenStreetMapから読み込みます。</p>
+            <div class="actions">
+              <button class="button secondary" id="street-map-button" type="button">道路地図を表示</button>
+              <button class="button secondary" id="street-map-reset" type="button" hidden>候補全体に戻る</button>
+            </div>
+            <p id="street-map-status" role="status"></p>
+            <div id="dining-street" class="dining-street" role="region" aria-label="拡大・移動できる外食地図" hidden></div>
+            <p id="street-map-legend" class="muted small" hidden>地図は指で移動・拡大できます。緑のピンを押すと、店名と予算に合うメニューが表示されます。</p>
             <div id="dining-plot" class="dining-plot" role="group" aria-label="外食候補の位置"></div>
-            <p class="muted small">北が上。青い印が出発点です。番号を押すと店舗情報が開き、「＋」は近くに複数の店舗がある印です。道路や経路はGoogle マップで確認できます。</p>
+            <p id="dining-plot-legend" class="muted small">北が上。青い印が出発点です。番号を押すと店舗情報が開き、「＋」は近くに複数の店舗がある印です。道路や経路はGoogle マップで確認できます。</p>
           </figure>
           <div id="dining-results"></div>
           <a id="dining-fallback" class="quiet-link" href="https://www.google.com/maps/search/?api=1&amp;query=手頃な価格+定食">周辺のお店をGoogle マップで探す</a>

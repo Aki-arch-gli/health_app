@@ -84,6 +84,10 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .empty { border: 1px dashed #a5b6a4; border-radius: var(--radius); background: #edf1e8; color: var(--muted); padding: 1.3rem; }
 .menu-card { border-top: 4px solid var(--green); }
 .menu-card + .menu-card, .contact + .contact { margin-top: .7rem; }
+.meal-day { display: grid; gap: .75rem; padding-block: .7rem; }
+.meal-day + .meal-day { border-top: 1px solid var(--line); }
+.meal-day-heading { margin: 0; font-size: 1.12rem; }
+.meal-day .menu-card { margin-top: 0; }
 .menu-kicker { color: var(--rust); font-size: .81rem; font-weight: 800; margin-bottom: .25rem; }
 .menu-title { font-size: clamp(1.18rem, 2.75vw, 1.55rem); font-weight: 800; }
 .menu-meta { margin: .4rem 0 .8rem; }
@@ -96,6 +100,14 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .dining-map { display: grid; gap: .6rem; margin: 0; }
 .dining-map figcaption { font-weight: 750; }
 .dining-plot { position: relative; aspect-ratio: 1; max-width: 430px; width: 100%; margin-inline: auto; background: radial-gradient(circle, transparent 23%, #bacbb7 23.5%, transparent 24%, transparent 42%, #bacbb7 42.5%, transparent 43%), #eef3e9; border: 1px solid #a6b6a2; border-radius: 14px; }
+.dining-street { height: clamp(350px, 56vw, 480px); width: 100%; isolation: isolate; border: 1px solid #a6b6a2; border-radius: 14px; background: #eef3e9; }
+.dining-street .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+.dining-street .leaflet-control-attribution { font-size: .72rem; }
+.street-pin-number { display: grid; place-items: center; width: 44px; height: 44px; color: white; background: var(--green); border: 2px solid white; border-radius: 52% 52% 52% 18%; box-shadow: 0 1px 4px #0005; font: 750 1rem system-ui, sans-serif; }
+.street-popup { font: 400 .9rem/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+.street-popup p { margin: .25rem 0; }
+.street-popup .quiet-link { display: flex; min-height: 44px; }
+.street-popup-store + .street-popup-store { border-top: 1px solid var(--line); padding-top: .55rem; margin-top: .55rem; }
 .map-north { position: absolute; top: .4rem; left: .6rem; font-weight: 750; }
 .map-origin, .map-pin { position: absolute; transform: translate(-50%, -50%); }
 .map-origin { top: 50%; left: 50%; width: 60px; height: 60px; display: grid; place-items: center; border: 3px solid #255ca2; border-radius: 50%; pointer-events: none; }

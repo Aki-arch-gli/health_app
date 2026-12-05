@@ -25,6 +25,9 @@ const mainPhotos = {
   'pork-cabbage': ['pork_dish.jpg', '豚肉料理'],
   'egg-tomato': ['default.jpg', '家庭の献立'],
   'egg-spinach': ['default.jpg', '家庭の献立'],
+  'boiled-eggs': ['default.jpg', '家庭の献立'],
+  'tuna-cucumber': ['fish_simmered.jpg', '魚料理'],
+  'natto-scallion': ['default.jpg', '家庭の献立'],
   chickpeas: ['pot_dish.jpg', '煮込み料理'],
 };
 
@@ -114,6 +117,7 @@ function mealFilters() {
     limit: Number(form.get('limit')),
     people: Number(form.get('people')),
     count: Number(form.get('count')),
+    period: form.get('period') || 'dinner',
     preferFewer: form.get('shopping') === 'less',
     noShopping: form.get('shopping') === 'none',
     noHeat: form.get('preparation') === 'no-heat',
@@ -124,20 +128,18 @@ function mealFilters() {
 
 function planMeals(discover = false) {
   const filters = discover ? activePlan.filters : mealFilters();
-  const { stock, budget, budgetBasis, count, preferFewer } = filters;
-  let minimum = Infinity;
-  const candidates = candidatesFor(filters).filter((meal) => {
-    if (budget === null) return true;
-    const cost = mealCost(meal, ingredientPrices, budgetBasis === 'extra' ? stock : undefined);
-    if (cost === null) return false;
-    minimum = Math.min(minimum, cost);
-    return cost <= budget;
-  });
-  const meals = selectMeals(candidates, count, history, preferFewer, discover ? activePlan.meals : []);
-  activePlan = { meals, filters, candidates, minimum };
+  const groups = planMealPeriods(filters, ingredientPrices, history, discover ? activePlan.groups : []);
+  activePlan = { groups, filters };
   checkedItems = new Set();
-  remember(meals);
+  remember(groups.flatMap((group) => group.meals));
   renderPlan();
+}
+
+function planEntries(groups) {
+  const days = Math.max(...groups.map((group) => group.meals.length));
+  return Array.from({ length: days }, (_, day) =>
+    groups.map((group) => ({ day, group, meal: group.meals[day] })),
+  );
 }
 
 function dishList(meal) {
@@ -212,46 +214,66 @@ function favoriteLabel(button, isSaved) {
 }
 
 function renderPlan() {
-  const { meals, filters, candidates, minimum } = activePlan;
+  const { groups, filters } = activePlan;
   const { people, count, stock, budget, budgetBasis, noHeat, noShopping, limit } = filters;
+  const entries = planEntries(groups);
+  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
   const status = byId('meal-status');
   status.textContent = meals.length === 0
     ? t('条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。')
-    : meals.length < count
-      ? t('条件に合う夕食を{0}日分表示しました。主菜が重ならない候補を選んでいます。', meals.length)
+    : meals.length < count * groups.length
+      ? t('希望した{0}食のうち、条件に合う{1}食を表示しています。', count * groups.length, meals.length)
       : t('調理時間の目安 {0}分以内で検索しました。', limit);
   status.classList.toggle('empty', !meals.length);
   const recovery = byId('meal-recovery');
   recovery.replaceChildren();
-  if (!meals.length && Number.isFinite(minimum) && minimum > budget) {
-    const basis = budgetBasis === 'extra' ? '買い足す食材だけ' : '使う食材すべて';
-    recovery.append(element('p', 'small', t('ほかの条件のままだと、{0}の目安は1人{1}円からです。', t(basis), minimum)));
-  } else if (!meals.length && noShopping) {
+  for (const { period, minimum, meals } of groups) {
+    if (meals.length || !Number.isFinite(minimum) || minimum <= budget) continue;
+    const basis = t(budgetBasis === 'extra' ? '買い足す食材だけ' : '使う食材すべて');
+    recovery.append(element('p', 'small', t('{0}でほかの条件を保つと、{1}の目安は1人{2}円からです。', t(mealPeriodLabels[period]), basis, minimum)));
+  }
+  if (!recovery.children.length && !meals.length && noShopping) {
     recovery.append(element('p', 'small', t('「買い足しなし」を選んでいます。手持ち食材を確認するか、買い足しの条件を変更できます。')));
-  } else if (!meals.length && noHeat) {
+  } else if (!recovery.children.length && !meals.length && noHeat) {
     recovery.append(element('p', 'small', t('加熱なしで探しています。加熱できる場合は、調理方法の指定を変えると候補が広がります。')));
   }
   if (meals.length && noHeat) {
     recovery.append(element('p', 'small', t('加工品は包装の表示を確認し、そのまま食べられる商品を使ってください。')));
   }
-  const cards = meals.map((meal, index) => {
-    const title = count === 1 ? t('今夜の献立') : t('{0}日目の夕食', index + 1);
+  const days = entries.map((dayEntries, day) => {
+    const dayPanel = element('section', 'meal-day');
+    if (count > 1) dayPanel.append(element('h4', 'meal-day-heading', t('{0}日目', day + 1)));
+    if (groups.length > 1 && dayEntries.every(({ meal }) => meal)) {
+      const amount = estimateCost(groceries(dayEntries.map(({ meal }) => meal), 1), ingredientPrices);
+      if (amount !== null) dayPanel.append(element('p', 'small muted', t('3食の食材費の目安 1人約{0}円', amount)));
+    }
+    for (const { group, meal } of dayEntries) {
+      const title = t(mealPeriodLabels[group.period]);
+      if (meal) dayPanel.append(planCard(meal, group, day, title));
+      else dayPanel.append(element('p', 'empty', t('{0}は、条件に合う献立がありません。', title)));
+    }
+    return dayPanel;
+  });
+  function planCard(meal, group, day, title) {
     const card = mealCard(meal, people, title, stock);
+    card.dataset.period = group.period;
     const buttons = element('div', 'actions');
     const key = mealKey(meal);
-    const otherSides = candidates.filter((candidate) =>
+    const otherSides = group.candidates.filter((candidate) =>
       candidate.main.id === meal.main.id && candidate.staple.id === meal.staple.id && candidate.side.id !== meal.side.id,
     );
     if (otherSides.length) {
+      const swapId = 'swap-' + group.period + '-' + day;
       const swap = action(t('副菜を替える'), () => {
-        meals[index] = selectMeals(otherSides, 1, history, true)[0];
+        const replacement = selectMeals(otherSides, 1, history, true)[0];
+        group.meals[day] = replacement;
         checkedItems.clear();
-        remember([meals[index]]);
+        remember([replacement]);
         renderPlan();
-        byId(`swap-${index}`)?.focus();
-        status.textContent = t('副菜を「{0}」に替えました。', dishCopy(meals[index].side, 0));
+        byId(swapId)?.focus();
+        status.textContent = t('副菜を「{0}」に替えました。', dishCopy(replacement.side, 0));
       });
-      swap.id = `swap-${index}`;
+      swap.id = swapId;
       buttons.append(swap);
     }
     const save = action('', () => favoriteLabel(save, toggleFavorite(key, people)));
@@ -259,11 +281,13 @@ function renderPlan() {
     buttons.append(save);
     card.append(buttons);
     return card;
-  });
-  byId('menus').replaceChildren(...cards);
+  }
+  byId('menus').replaceChildren(...days);
   byId('menu-actions').hidden = !meals.length;
-  const visibleMeals = new Set(meals.map(mealKey));
-  byId('discover').disabled = !candidates.some((meal) => !visibleMeals.has(mealKey(meal)));
+  byId('discover').disabled = !groups.some((group) => {
+    const visible = new Set(group.meals.map(mealKey));
+    return group.candidates.some((meal) => !visible.has(mealKey(meal)));
+  });
   const list = byId('buying-list');
   list.replaceChildren();
   if (!meals.length) {
@@ -297,10 +321,10 @@ function renderFavorites() {
   for (const { key, people } of favorites) {
     const meal = restoreMeal(key);
     if (!meal) continue;
-    const card = mealCard(meal, people, t('保存した夕食'));
+    const card = mealCard(meal, people, t('保存した献立'));
     const buttons = element('div', 'actions');
     buttons.append(
-      action(t('印刷'), () => printMeals([meal], people, new Set(['水']))),
+      action(t('印刷'), () => printMeals([{ meal }], people, new Set(['水']))),
       action(t('保存を取り消す'), () => {
         toggleFavorite(key, people);
         renderPlan();
@@ -313,13 +337,14 @@ function renderFavorites() {
   container.replaceChildren(...(cards.length ? cards : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
 }
 
-function printMeals(meals, people, stock) {
+function printMeals(entries, people, stock) {
   const sheet = byId('print-sheet');
-  const title = element('h1', '', t(meals.length === 1 ? '今夜の献立カード' : '夕食の献立カード'));
+  const title = element('h1', '', t('献立カード'));
   sheet.replaceChildren(title, element('p', '', t('暮らしの食卓') + ' · ' + t('{0}人分', people)));
-  for (const [index, meal] of meals.entries()) {
+  for (const { meal, day, group } of entries) {
     const section = element('article', 'print-menu');
-    const name = meals.length === 1 ? dishCopy(meal.main, 0) : t('{0}日目の夕食', index + 1) + ' · ' + dishCopy(meal.main, 0);
+    const label = group ? t('{0}日目', day + 1) + ' · ' + t(mealPeriodLabels[group.period]) + ' · ' : '';
+    const name = label + dishCopy(meal.main, 0);
     section.append(element('h2', '', name), element('p', '', t('調理の目安 約{0}分', meal.minutes)));
     for (const role of mealRoles) section.append(dishInstructions(meal[role], people));
     sheet.append(section);
@@ -327,7 +352,7 @@ function printMeals(meals, people, stock) {
   const shopping = element('section', 'print-shopping');
   shopping.append(element('h2', '', t('買い足すもの')));
   const list = element('ul');
-  for (const { name, quantity, unit } of groceries(meals, people, stock)) {
+  for (const { name, quantity, unit } of groceries(entries.map(({ meal }) => meal), people, stock)) {
     list.append(element('li', '', `${t(name)} ${formatQuantity(quantity, unit)}`));
   }
   shopping.append(list.children.length ? list : element('p', '', t('買い足しなし')));
@@ -476,7 +501,10 @@ byId('discover').addEventListener('click', () => {
   planMeals(true);
   byId('meal-result-heading').focus();
 });
-byId('print-menu').addEventListener('click', () => printMeals(activePlan.meals, activePlan.filters.people, activePlan.filters.stock));
+byId('print-menu').addEventListener('click', () => {
+  const entries = planEntries(activePlan.groups).flat().filter(({ meal }) => meal);
+  printMeals(entries, activePlan.filters.people, activePlan.filters.stock);
+});
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 consultForm.addEventListener('submit', (event) => { event.preventDefault(); showConsultation(); });
 byId('topic').addEventListener('change', renderCircumstances);

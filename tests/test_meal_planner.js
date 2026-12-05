@@ -65,3 +65,36 @@ test('another week changes combinations and avoids repeated mains within the wee
     })()
   `), true);
 });
+
+test('three-meal mode plans breakfast, lunch and dinner independently', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = {
+        period:'day', count:7, limit:20, stock:new Set(), excluded:new Set(),
+        budget:null, budgetBasis:'all', preferFewer:false,
+      };
+      const dayPlans = planMealPeriods(filters, prices, []);
+      const lunch = planMealPeriods({...filters, period:'lunch', count:1}, prices, []);
+      return dayPlans.map(group => group.period).join(',') === 'breakfast,lunch,dinner' &&
+        dayPlans.every(group => group.meals.length === 7 &&
+          group.meals.every(meal => mealCost(meal, prices) > 0)) &&
+        lunch.length === 1 && lunch[0].period === 'lunch' && lunch[0].meals.length === 1;
+    })()
+  `), true);
+});
+
+test('the budget applies to each meal period and unavailable periods stay empty', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = {
+        period:'day', count:1, limit:20, stock:new Set(), excluded:new Set(),
+        budget:150, budgetBasis:'all', preferFewer:false,
+      };
+      const groups = planMealPeriods(filters, prices, []);
+      const strict = planMealPeriods({...filters, budget:0}, prices, []);
+      return groups.some(group => group.meals.length === 1) &&
+        groups.every(group => group.meals.every(meal => mealCost(meal, prices) <= 150)) &&
+        strict.every(group => group.meals.length === 0 && group.minimum > 0);
+    })()
+  `), true);
+});

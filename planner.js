@@ -1,5 +1,6 @@
 const mealRoles = ['staple', 'main', 'side'];
 const mealLabels = { staple: '主食', main: '主菜', side: '副菜' };
+const mealPeriodLabels = { breakfast: '朝食', lunch: '昼食', dinner: '夕食' };
 
 function estimateCost(items, prices) {
   if (!prices) return null;
@@ -43,10 +44,13 @@ function groceries(meals, people, stock = emptyStock) {
   return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 }
 
-function candidatesFor({ limit, stock, excluded, noShopping, noHeat }) {
+function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'dinner' }) {
   const choices = Object.fromEntries(mealRoles.map((role) => [role, recipes[role].filter((dish) =>
     (!noHeat || noHeatRecipes.has(dish.id)) &&
     (noHeat || dish.id !== 'bread-ready') &&
+    (period !== 'dinner' || !daytimeOnlyRecipes.has(dish.id)) &&
+    (period !== 'breakfast' || dish.id !== 'udon') &&
+    (role !== 'main' || period === 'dinner' || (period === 'breakfast' ? breakfastMains : lunchMains).has(dish.id)) &&
     dish.ingredients.every(([name]) => !excluded.has(name) && (!noShopping || stock.has(name))),
   )]));
   const candidates = [];
@@ -96,6 +100,26 @@ function selectMeals(candidates, count, history, preferFewer, previous = []) {
     groups.add(pick.main.group);
   }
   return selected;
+}
+
+function planMealPeriods(filters, prices, history, previous = []) {
+  const { period, stock, budget, budgetBasis, count, preferFewer } = filters;
+  const periods = period === 'day' ? Object.keys(mealPeriodLabels) : [period];
+  let selectionHistory = history;
+  return periods.map((period) => {
+    let minimum = Infinity;
+    const candidates = candidatesFor({ ...filters, period }).filter((meal) => {
+      if (budget === null) return true;
+      const cost = mealCost(meal, prices, budgetBasis === 'extra' ? stock : undefined);
+      if (cost === null) return false;
+      minimum = Math.min(minimum, cost);
+      return cost <= budget;
+    });
+    const previousMeals = previous.find((group) => group.period === period)?.meals ?? [];
+    const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals);
+    selectionHistory = [...selectionHistory, ...meals.map(mealKey)];
+    return { period, candidates, meals, minimum };
+  });
 }
 
 function formatQuantity(quantity, unit) {

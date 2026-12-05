@@ -1,5 +1,8 @@
 const pantryStaples = ['しょうゆ', 'みそ', '油', 'ごま油', '酢', '塩', 'こしょう', '水'];
-const noHeatRecipes = new Set(['bread-ready', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'prepared', 'cucumber', 'tomato']);
+const noHeatRecipes = new Set(['bread-ready', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'prepared', 'cucumber', 'tomato', 'natto-scallion', 'tuna-cucumber']);
+const breakfastMains = new Set(['natto-scallion', 'boiled-eggs', 'egg-spinach', 'tofu-cucumber', 'egg-tomato', 'purchased-chicken', 'tuna-tofu']);
+const lunchMains = new Set(['tuna-cucumber', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'chicken-ginger', 'chickpeas', 'tuna-tofu', 'egg-tomato', 'tofu-scallion', 'pork-cabbage']);
+const daytimeOnlyRecipes = new Set(['udon', 'natto-scallion', 'boiled-eggs', 'tuna-cucumber']);
 const vegetableIngredients = new Set([
   '冷凍ブロッコリー', '小松菜', 'にんじん', 'きゅうり', 'キャベツ',
   'しめじ', 'トマト', '冷凍ほうれん草', 'そのまま食べられるカット野菜', '玉ねぎ',
@@ -12,6 +15,7 @@ const recipes = {
     ['brown-rice', '玄米ご飯', 2, '主食', [['玄米ご飯', 150, 'g']], '炊いた玄米ご飯を温めて器に盛る。'],
     ['bread', '全粒粉トースト', 3, '主食', [['全粒粉パン', 1, '枚']], 'パンをトースターで好みの焼き色にする。'],
     ['bread-ready', '全粒粉パン', 1, '主食', [['全粒粉パン', 1, '枚']], 'そのまま食べられるパンを選び、表示に沿って用意する。'],
+    ['udon', 'うどん', 5, '主食', [['冷凍うどん', 180, 'g']], '表示に沿って加熱する。冷たく食べる場合も、加熱のあとに流水で冷やして水気を切る。'],
   ],
   main: [
     ['salmon', '鮭の香ばし焼き', 12, '魚', [['生鮭', 90, 'g'], ['油', 1, '小さじ'], ['こしょう', 1, '振り']], '鮭の水気を拭く。油を熱したフライパンで両面を焼き、中心まで火を通してこしょうを振る。'],
@@ -28,6 +32,9 @@ const recipes = {
     ['purchased-chicken', '市販の蒸し鶏ときゅうり', 5, '肉', [['加熱済み蒸し鶏', 95, 'g'], ['きゅうり', 70, 'g'], ['酢', 1, '小さじ']], '加熱せず食べられる蒸し鶏を選び、商品の表示に沿って用意する。薄切りのきゅうりと盛り付け、酢をかける。'],
     ['mackerel-tomato', 'さばとトマトのさっぱり和え', 6, '魚', [['さば水煮缶', 100, 'g'], ['トマト', 100, 'g'], ['酢', 1, '小さじ']], 'トマトを一口大に切る。食べやすくほぐしたさばと合わせ、酢を加えて軽く混ぜる。'],
     ['tofu-cucumber', '豆腐ときゅうりのごま油和え', 6, '豆', [['木綿豆腐', 150, 'g'], ['きゅうり', 60, 'g'], ['ごま油', 1, '小さじ'], ['しょうゆ', 1, '小さじ']], '加熱せず食べられる豆腐を表示で確認し、水気を切って崩す。洗って薄切りにしたきゅうりを合わせ、ごま油としょうゆを加えて混ぜる。'],
+    ['natto-scallion', 'ねぎ納豆', 3, '豆', [['納豆', 45, 'g'], ['長ねぎ', 10, 'g'], ['しょうゆ', 0.5, '小さじ']], '納豆を器に移し、洗って刻んだ長ねぎとしょうゆを混ぜる。'],
+    ['boiled-eggs', 'ゆで卵', 13, '卵', [['卵', 2, '個'], ['水', 500, 'mL']], '卵をかぶる量の水でゆで、黄身と白身が固まるまで火を通す。冷まして殻をむく。'],
+    ['tuna-cucumber', 'ツナときゅうりのさっぱり和え', 5, '魚', [['ツナ水煮缶', 65, 'g'], ['きゅうり', 70, 'g'], ['酢', 1, '小さじ']], 'きゅうりを洗って薄切りにし、汁を切ったツナと酢を加えて和える。'],
   ],
   side: [
     ['broccoli', 'ブロッコリーのごま酢和え', 5, '副菜', [['冷凍ブロッコリー', 80, 'g'], ['白ごま', 1, '小さじ'], ['酢', 1, '小さじ']], 'ブロッコリーを商品表示に沿って加熱する。水気を切り、白ごまと酢で和える。'],
