@@ -1,11 +1,11 @@
 const pantryStaples = ['しょうゆ', 'みそ', '油', 'ごま油', '酢', '塩', 'こしょう', '水'];
-const noHeatRecipes = new Set(['bread-ready', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'prepared', 'cucumber', 'tomato', 'natto-scallion', 'tuna-cucumber']);
-const breakfastMains = new Set(['natto-scallion', 'boiled-eggs', 'egg-spinach', 'tofu-cucumber', 'egg-tomato', 'purchased-chicken', 'tuna-tofu']);
-const lunchMains = new Set(['tuna-cucumber', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'chicken-ginger', 'chickpeas', 'tuna-tofu', 'egg-tomato', 'tofu-scallion', 'pork-cabbage']);
+const noHeatRecipes = new Set(['bread-ready', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'prepared', 'cucumber', 'tomato', 'natto-scallion', 'tuna-cucumber', 'natto-tofu']);
+const breakfastMains = new Set(['natto-scallion', 'boiled-eggs', 'egg-spinach', 'tofu-cucumber', 'egg-tomato', 'purchased-chicken', 'tuna-tofu', 'natto-tofu', 'moyashi-egg']);
+const lunchMains = new Set(['tuna-cucumber', 'purchased-chicken', 'mackerel-tomato', 'tofu-cucumber', 'chicken-ginger', 'chickpeas', 'tuna-tofu', 'egg-tomato', 'tofu-scallion', 'pork-cabbage', 'natto-tofu', 'moyashi-egg', 'pork-moyashi', 'tofu-moyashi']);
 const daytimeOnlyRecipes = new Set(['udon', 'natto-scallion', 'boiled-eggs', 'tuna-cucumber']);
 const vegetableIngredients = new Set([
   '冷凍ブロッコリー', '小松菜', 'にんじん', 'きゅうり', 'キャベツ',
-  'しめじ', 'トマト', '冷凍ほうれん草', 'そのまま食べられるカット野菜', '玉ねぎ',
+  'しめじ', 'トマト', '冷凍ほうれん草', 'そのまま食べられるカット野菜', '玉ねぎ', 'もやし',
 ]);
 
 const recipes = {
@@ -35,6 +35,10 @@ const recipes = {
     ['natto-scallion', 'ねぎ納豆', 3, '豆', [['納豆', 45, 'g'], ['長ねぎ', 10, 'g'], ['しょうゆ', 0.5, '小さじ']], '納豆を器に移し、洗って刻んだ長ねぎとしょうゆを混ぜる。'],
     ['boiled-eggs', 'ゆで卵', 13, '卵', [['卵', 2, '個'], ['水', 500, 'mL']], '卵をかぶる量の水でゆで、黄身と白身が固まるまで火を通す。冷まして殻をむく。'],
     ['tuna-cucumber', 'ツナときゅうりのさっぱり和え', 5, '魚', [['ツナ水煮缶', 65, 'g'], ['きゅうり', 70, 'g'], ['酢', 1, '小さじ']], 'きゅうりを洗って薄切りにし、汁を切ったツナと酢を加えて和える。'],
+    ['moyashi-egg', 'もやしの卵炒め', 7, '卵', [['卵', 1, '個'], ['もやし', 100, 'g'], ['油', 1, '小さじ'], ['塩', 0.3, 'g'], ['こしょう', 1, '振り']], 'もやしを洗って水気を切る。油を熱したフライパンで強めの火でさっと炒め、溶いた卵を回し入れて卵に火を通す。塩とこしょうで味を調える。'],
+    ['pork-moyashi', '豚こまともやしのしょうゆ炒め', 10, '肉', [['豚こま肉', 80, 'g'], ['もやし', 100, 'g'], ['油', 1, '小さじ'], ['しょうゆ', 1, '小さじ'], ['こしょう', 1, '振り']], '油を熱したフライパンで豚肉を広げて炒め、中心まで火が通ったら、洗って水気を切ったもやしを加えて手早く炒める。しょうゆとこしょうで味を調える。'],
+    ['natto-tofu', '納豆と冷奴の小鉢', 4, '豆', [['木綿豆腐', 100, 'g'], ['納豆', 45, 'g'], ['長ねぎ', 10, 'g'], ['しょうゆ', 0.5, '小さじ']], '加熱せず食べられる豆腐を表示で確認し、水気を切って器に盛る。納豆、洗って刻んだ長ねぎ、しょうゆを混ぜて豆腐にのせる。'],
+    ['tofu-moyashi', '豆腐ともやしのみそ煮', 9, '豆', [['木綿豆腐', 150, 'g'], ['もやし', 80, 'g'], ['みそ', 1, '小さじ'], ['水', 50, 'mL']], '鍋に水とみそを溶き、手で崩した豆腐と洗ったもやしを入れる。ふたをして、もやしがやわらかくなり豆腐が中心まで温まるまで煮る。'],
   ],
   side: [
     ['broccoli', 'ブロッコリーのごま酢和え', 5, '副菜', [['冷凍ブロッコリー', 80, 'g'], ['白ごま', 1, '小さじ'], ['酢', 1, '小さじ']], 'ブロッコリーを商品表示に沿って加熱する。水気を切り、白ごまと酢で和える。'],
@@ -47,6 +51,7 @@ const recipes = {
     ['spinach', 'ほうれん草のごま和え', 5, '副菜', [['冷凍ほうれん草', 80, 'g'], ['白ごま', 1, '小さじ'], ['しょうゆ', 0.5, '小さじ']], 'ほうれん草を商品表示に沿って加熱する。水気を絞り、白ごまとしょうゆで和える。'],
     ['prepared', 'カット野菜のサラダ', 3, '副菜', [['そのまま食べられるカット野菜', 90, 'g'], ['酢', 1, '小さじ'], ['油', 0.5, '小さじ']], '商品の表示に沿って野菜を用意し、酢と油をかけて混ぜる。'],
     ['onion', '玉ねぎとにんじんの蒸し野菜', 7, '副菜', [['玉ねぎ', 40, 'g'], ['にんじん', 50, 'g'], ['水', 1, '大さじ']], '野菜を薄切りにする。耐熱容器に入れて水を加え、電子レンジでやわらかくなるまで加熱する。'],
+    ['moyashi', 'もやしのナムル', 4, '副菜', [['もやし', 100, 'g'], ['ごま油', 0.5, '小さじ'], ['塩', 0.3, 'g'], ['白ごま', 0.5, '小さじ']], 'もやしを洗って耐熱容器に入れ、電子レンジでしんなりするまで加熱する。水気を切り、ごま油と塩、白ごまで和える。'],
   ],
 };
 

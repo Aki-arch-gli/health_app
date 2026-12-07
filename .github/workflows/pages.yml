@@ -6,9 +6,11 @@ on:
     paths:
       - '.github/workflows/pages.yml'
       - 'index.html'
+      - 'manifest.webmanifest'
       - 'style.css'
       - '*.js'
       - 'assets/*.jpg'
+      - 'assets/*.png'
       - 'data/dining_directory.json'
       - 'data/ingredient_prices.json'
   workflow_dispatch:
@@ -27,8 +29,9 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir -p _site/assets _site/data
-          cp index.html style.css i18n.js recipes.js planner.js support.js app.js dining.js _site/
-          cp assets/{dinner-hero,fish_grilled,fish_simmered,chicken_dish,pork_dish,default,pot_dish,tofu_dish}.jpg _site/assets/
+          cp index.html manifest.webmanifest style.css i18n.js recipes.js planner.js support.js app.js dining.js _site/
+          cp assets/{dinner-hero,dinner-illustration,fish_grilled,fish_simmered,chicken_dish,pork_dish,default,pot_dish,tofu_dish}.jpg _site/assets/
+          cp assets/{icon-192,icon-512,icon-maskable-512,apple-touch-icon}.png _site/assets/
           cp data/{dining_directory,ingredient_prices}.json _site/data/
       - uses: actions/upload-pages-artifact@v4
         with:

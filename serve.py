@@ -20,10 +20,14 @@ ASSETS = {
     "/support.js": ("support.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/dining.js": ("dining.js", "text/javascript; charset=utf-8"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
 }
-for name in ("dinner-hero", "fish_grilled", "fish_simmered", "chicken_dish", "pork_dish", "default", "pot_dish", "tofu_dish"):
+for name in ("dinner-hero", "dinner-illustration", "fish_grilled", "fish_simmered", "chicken_dish", "pork_dish", "default", "pot_dish", "tofu_dish"):
     path = f"assets/{name}.jpg"
     ASSETS[f"/{path}"] = (path, "image/jpeg")
+for name in ("icon-192", "icon-512", "icon-maskable-512", "apple-touch-icon"):
+    path = f"assets/{name}.png"
+    ASSETS[f"/{path}"] = (path, "image/png")
 for name in ("ingredient_prices", "dining_directory"):
     path = f"data/{name}.json"
     ASSETS[f"/{path}"] = (path, "application/json; charset=utf-8")

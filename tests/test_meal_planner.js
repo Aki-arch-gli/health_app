@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const context = vm.createContext({
   prices: JSON.parse(fs.readFileSync(path.join(root, 'data', 'ingredient_prices.json'), 'utf8')),
 });
-for (const file of ['recipes.js', 'planner.js']) {
+for (const file of ['recipes.js', 'planner.js', 'support.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
 }
 const evaluate = (source) => vm.runInContext(source, context);
@@ -97,4 +97,175 @@ test('the budget applies to each meal period and unavailable periods stay empty'
         strict.every(group => group.meals.length === 0 && group.minimum > 0);
     })()
   `), true);
+});
+
+const sweepFilters = (overrides = {}) => `({
+  period:'dinner', count:7, limit:20, stock:new Set(['水']), excluded:new Set(),
+  budget:null, budgetBasis:'all', preferFewer:false, noShopping:false, noHeat:false, ...${JSON.stringify(overrides)}
+})`;
+
+test('every ingredient and unit used by a recipe has a reference price', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const missing = [];
+      for (const role of mealRoles) for (const dish of recipes[role]) for (const [name, , unit] of dish.ingredients) {
+        if (!Number.isFinite(prices[name]?.[unit])) missing.push(dish.id + ':' + name + '/' + unit);
+      }
+      return missing.join(',');
+    })()
+  `), '');
+});
+
+test('a week stays full when the filters leave fewer main dishes than days', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = ${sweepFilters({ period: 'dinner', noHeat: true, limit: 10 })};
+      const [group] = planMealPeriods(base, prices, []);
+      const keys = group.meals.map(mealKey);
+      const distinctMains = new Set(group.candidates.map(meal => meal.main.id)).size;
+      const mainsUsedFirst = new Set(group.meals.slice(0, distinctMains).map(meal => meal.main.id)).size === distinctMains;
+      return group.meals.length === Math.min(7, group.candidates.length) &&
+        new Set(keys).size === keys.length && mainsUsedFirst &&
+        repeatedMainCount(group.meals) === group.meals.length - distinctMains;
+    })()
+  `), true);
+});
+
+test('a week with enough main dishes never repeats a main', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const [group] = planMealPeriods(${sweepFilters({ limit: 25 })}, prices, []);
+      return group.meals.length === 7 && repeatedMainCount(group.meals) === 0;
+    })()
+  `), true);
+});
+
+test('three meals planned for one day avoid the same main when alternatives exist', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const groups = planMealPeriods(${sweepFilters({ period: 'day' })}, prices, []);
+      return Array.from({ length: 7 }, (_, day) => groups.map(group => group.meals[day].main.id))
+        .every(mains => new Set(mains).size === mains.length);
+    })()
+  `), true);
+});
+
+test('no displayed meal exceeds the budget, for either basis and including 0 yen', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const everything = new Set(allFoodNames());
+      function allFoodNames() { return mealRoles.flatMap(role => recipes[role].flatMap(dish => dish.ingredients.map(([name]) => name))); }
+      for (const budget of [0, 60, 100, 130, 150, 200, 300, 500]) {
+        for (const budgetBasis of ['all', 'extra']) for (const period of ['breakfast', 'lunch', 'dinner']) {
+          for (const stock of [new Set(['水']), everything]) {
+            const filters = ${sweepFilters({ budget: 0 })};
+            const [group] = planMealPeriods({ ...filters, budget, budgetBasis, period, stock }, prices, []);
+            for (const meal of group.meals) {
+              const cost = mealCost(meal, prices, budgetBasis === 'extra' ? stock : undefined);
+              if (cost === null || cost > budget) return false;
+            }
+          }
+        }
+      }
+      return true;
+    })()
+  `), true);
+});
+
+test('0 yen works only when everything needed is already at home', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const everything = new Set(mealRoles.flatMap(role => recipes[role].flatMap(dish => dish.ingredients.map(([name]) => name))));
+      const filters = { ...${sweepFilters({ count: 3, budget: 0 })} };
+      const [buying] = planMealPeriods(filters, prices, []);
+      const [home] = planMealPeriods({ ...filters, budgetBasis: 'extra', stock: everything }, prices, []);
+      return buying.meals.length === 0 && Number.isFinite(buying.minimum) && buying.minimum > 0 &&
+        home.meals.length === 3 && home.meals.every(meal => mealCost(meal, prices, everything) === 0);
+    })()
+  `), true);
+});
+
+test('an unknown price is never treated as 0 yen when filtering by budget', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const partial = { ...prices };
+      delete partial['卵'];
+      const [group] = planMealPeriods(${sweepFilters({ budget: 10000, count: 1 })}, partial, []);
+      return group.candidates.length > 0 && group.candidates.every(meal =>
+        [meal.staple, meal.main, meal.side].every(dish => dish.ingredients.every(([name]) => name !== '卵')));
+    })()
+  `), true);
+});
+
+test('planCosts uses the same grocery quantities as the shopping list', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const [group] = planMealPeriods(${sweepFilters({ count: 3 })}, prices, []);
+      const stock = new Set(['水', 'しょうゆ']);
+      const costs = planCosts(group.meals, 2, stock, prices);
+      const list = groceries(group.meals, 2, stock);
+      const listed = list.reduce((sum, { name, quantity, unit }) => sum + quantity * prices[name][unit], 0);
+      return costs.extra === Math.ceil(listed - 1e-8) && costs.all >= costs.extra &&
+        costs.all === estimateCost(groceries(group.meals, 2), prices);
+    })()
+  `), true);
+});
+
+test('relaxation advice adds meals and never offers to clear food exclusions on its own', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = ${sweepFilters({ period: 'dinner', count: 7, budget: 100, noHeat: true, excluded: [] })};
+      filters.excluded = new Set(['卵']);
+      const advice = relaxSuggestions(filters, prices, 'dinner');
+      const types = advice.map(item => item.type);
+      const current = reachableMeals(filters, prices, 'dinner');
+      const budgetAdvice = advice.find(item => item.type === 'budget');
+      const applied = budgetAdvice && reachableMeals(filters, prices, 'dinner', { budget: budgetAdvice.value });
+      return types.includes('budget') && advice.every(item => item.meals > current) &&
+        applied === budgetAdvice.meals && !types.includes('excluded') === (reachableMeals(filters, prices, 'dinner', { excluded: new Set() }) <= current);
+    })()
+  `), true);
+});
+
+test('the cheapest breakfast, lunch and dinner are affordable enough to plan on a tight budget', () => {
+  assert.equal(evaluate(`
+    (() => ['breakfast', 'lunch', 'dinner'].every(period => {
+      const [group] = planMealPeriods({ ...${sweepFilters({ count: 1, budget: 150, limit: 20 })}, period }, prices, []);
+      return group.meals.length === 1 && mealCost(group.meals[0], prices) <= 150;
+    }))()
+  `), true);
+});
+
+test('each Nishitokyo town maps to exactly one community support center with phone and hours', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const towns = centers.flatMap((center) => center.area);
+      return towns.length === new Set(towns).size && centers.length === 8 &&
+        centers.every((center) => /^042-\\d{3}-\\d{4}$/.test(center.phones[0][0]) && center.hours && center.url.startsWith('https://www.city.nishitokyo.lg.jp/'));
+    })()
+  `), true);
+  assert.equal(evaluate("supportContacts('care', 'nishitokyo', '新町', false, [])[0].title"), '新町地域包括支援センター');
+});
+
+test('support desks state hours, say the city decides eligibility, and never imply a partnership', () => {
+  const contacts = JSON.parse(evaluate("JSON.stringify(supportContacts('money', 'nishitokyo', '', false, []))"));
+  assert.equal(contacts.length, 2);
+  const [living, general] = contacts;
+  assert.match(living.hours, /8時30分.*5時/);
+  assert.match(living.note, /市の案内では/);
+  assert.match(living.note, /窓口で確認/);
+  assert.ok(general.phones.length === 2 && general.note.includes('確認'));
+  const everything = JSON.stringify(evaluate("supportContacts('foreign', 'nishitokyo', '', false, [])")) + JSON.stringify(contacts);
+  assert.doesNotMatch(everything, /提携|公認|協力団体/);
+  const outside = JSON.parse(evaluate("JSON.stringify(supportContacts('money', 'other', '', false, []))"));
+  assert.equal(outside.length, 1);
+  assert.equal(outside[0].phones, undefined);
+});
+
+test('foreign-resident support lists the Tokyo multilingual line and only offers the local center in Nishitokyo', () => {
+  const titles = (region) => JSON.parse(evaluate(`JSON.stringify(supportContacts('foreign', '${region}', '', false, []).map((c) => c.title))`));
+  assert.ok(titles('nishitokyo').includes('西東京市多文化共生センター'));
+  assert.ok(!titles('tokyo').includes('西東京市多文化共生センター'));
+  assert.ok(titles('tokyo').some((title) => title.includes('TMC Navi')));
+  assert.ok(!titles('other').some((title) => title.includes('TMC Navi')));
 });

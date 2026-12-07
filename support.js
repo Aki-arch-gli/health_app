@@ -16,6 +16,8 @@ const centers = [
   title: `${name}地域包括支援センター`,
   phones: [[phone, '']],
   area: area.split('・'),
+  hours: '午前9時〜午後6時（日曜・祝日・年末年始を除く）',
+  note: '高齢の方やそのご家族の相談先です。相談は無料で、離れて暮らす家族からの相談もできます。行く前に電話で確認すると確実です。',
   url: `https://www.city.nishitokyo.lg.jp/sisetu/hukusi/${slug}.html`,
   link: '市公式ページで受付時間を見る',
 }));
@@ -23,12 +25,22 @@ const centers = [
 const localLiving = {
   title: '西東京市 生活サポート相談窓口',
   description: '食費や家計、仕事など、生活の困りごとを相談できます。',
+  hours: '月〜金 午前8時30分〜午後5時（土日・祝日・年末年始を除く）',
+  note: '市の案内では、市内にお住まいで生活保護を受けていない方が対象です。相談は無料で秘密は守られます。利用できるかは窓口で確認されます。今日の食べ物に困っているときは、最初にそう伝えてください。',
   phones: [['042-420-2809', '田無庁舎'], ['042-438-4023', '保谷庁舎']],
   url: 'https://www.city.nishitokyo.lg.jp/kenko_hukusi/seikatuenzyo/seikatukonkyuusha.html',
+};
+const localGeneral = {
+  title: '西東京市 福祉丸ごと相談窓口（ほっとネットステーション）',
+  description: 'どこに相談したらよいか分からないことや、いくつかの困りごとが重なっているときの相談先です。',
+  note: '受付時間は電話か市の公式ページで確認してください。',
+  phones: [['042-497-4158', '田無ステーション'], ['042-438-9205', '保谷ステーション']],
+  url: 'https://www.city.nishitokyo.lg.jp/kenko_hukusi/tiiki_fukushi/nishitokyocity20200904112915746.html',
 };
 const localNutrition = {
   title: '西東京市 栄養・食生活相談',
   description: '管理栄養士が食生活の相談を受け付けています。電話で申し込みます。',
+  note: '予約制です。実施日は市のページの日程表で決まっています（1回30分ほど・各日4人まで）。3日前までに電話で申し込みます。',
   phones: [['042-439-3526', '健康課']],
   url: 'https://www.city.nishitokyo.lg.jp/kenko_hukusi/seizinhoken/sodan/eiyousoudan.html',
 };
@@ -87,6 +99,8 @@ function foreignSupport(region, needsImmigrationHelp) {
     contacts.push({
       title: '西東京市多文化共生センター',
       description: '日本での生活や手続きについて相談できます。通訳できる曜日・言語は市の案内で確認できます。',
+      hours: '月〜金 午前10時〜午後4時（正午〜午後1時と、祝日・年末年始は休み）',
+      note: '英語・中国語・韓国語・スペイン語は、通訳できる日が決まっています（市のページの予定表を確認）。ほかの言語はテレビ電話で通訳できます。場所は西東京市南町5-6-18 イングビル1階です。',
       phones: [['042-461-0381', '']],
       url: 'https://www.city.nishitokyo.lg.jp/kurasi/siminsodan/foreign.html',
       urlEn: 'https://www.city.nishitokyo.lg.jp/english/introduction/Multilingualconsultation.html',
@@ -97,6 +111,7 @@ function foreignSupport(region, needsImmigrationHelp) {
     contacts.push({
       title: '東京都多言語相談ナビ（TMC Navi）',
       description: '東京都に住む外国人が生活の困りごとを相談できます。平日10時〜16時。通話は無料です。',
+      note: 'やさしい日本語、英語、中国語、韓国語、ポルトガル語、スペイン語、タイ語、ロシア語、タガログ語、ベトナム語、ヒンディー語、ネパール語、フランス語、インドネシア語で相談できます。祝日と年末年始は休みです。',
       phones: [['0120-142-142', '']],
       url: 'https://www.seikatubunka.metro.tokyo.lg.jp/chiiki_tabunka/tabunka/tabunkasuishin/0000001565',
       link: '通訳や受付時間を確認',
@@ -149,6 +164,8 @@ function supportContacts(topic, region, town, forOlder, selected) {
   if (topic === 'shopping' && forOlder) return local ? [nearbyCenter, {
     title: '西東京市 高齢者見守り配食サービス',
     description: '食事の用意や安否確認に支援が必要な方へ。対象要件と申し込み先を市のページで確認できます。',
+    note: '市の案内では、65歳以上の一人暮らしなどで、食事の用意が難しいと必要性が認められた方が対象です。申し込みは高齢者支援課の窓口か、各地域包括支援センターです。',
+    phones: [['042-420-2810', '高齢者支援課']],
     url: 'https://www.city.nishitokyo.lg.jp/kenko_hukusi/koreisyasien/kaigo_dailylife/haisyoku202107.html',
   }] : [nearbyCenter];
   if (topic === 'nutrition') return [local ? localNutrition : {
@@ -156,5 +173,5 @@ function supportContacts(topic, region, town, forOlder, selected) {
     description: '自治体のサイトや電話窓口で「栄養相談」「食生活相談」とお尋ねください。',
   }];
   if (topic === 'feelings') return [mentalHealth];
-  return [living];
+  return local ? [living, localGeneral] : [living];
 }

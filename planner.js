@@ -1,7 +1,9 @@
 const mealRoles = ['staple', 'main', 'side'];
 const mealLabels = { staple: '主食', main: '主菜', side: '副菜' };
 const mealPeriodLabels = { breakfast: '朝食', lunch: '昼食', dinner: '夕食' };
+const timeOptions = [10, 15, 20, 25, 40];
 
+// A missing unit price makes the whole estimate unknown (null); it is never treated as 0 yen.
 function estimateCost(items, prices) {
   if (!prices) return null;
   let total = 0;
@@ -15,6 +17,15 @@ function estimateCost(items, prices) {
 
 function mealCost(meal, prices, stock = emptyStock) {
   return estimateCost(groceries([meal], 1, stock), prices);
+}
+
+// One place decides every total shown on screen and in print: all ingredients used, and
+// only the ingredients still to buy (stock is the set of foods already at home).
+function planCosts(meals, people, stock, prices) {
+  return {
+    all: estimateCost(groceries(meals, people), prices),
+    extra: stock ? estimateCost(groceries(meals, people, stock), prices) : null,
+  };
 }
 
 function mealKey(meal) {
@@ -73,39 +84,62 @@ function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'd
   return candidates;
 }
 
-function selectMeals(candidates, count, history, preferFewer, previous = []) {
+// Picks `count` meals. Different main dishes come first; only when the filters leave fewer
+// main dishes than days does a main repeat (with a different staple or side), so a week is
+// filled instead of silently stopping early. `dayAvoid[day]` lists mains already planned for
+// that day in an earlier meal period.
+function selectMeals(candidates, count, history, preferFewer, previous = [], dayAvoid = []) {
   const selected = [];
-  const usedMains = new Set();
+  const usedMains = new Map();
+  const usedKeys = new Set();
   const sides = new Set();
   const groups = new Set();
   const recentMains = new Set(history.slice(-14).map((key) => key.split('/')[1]));
   const recentMeals = new Set(history);
   const previousMeals = new Set(previous.map(mealKey));
+  const unusedMain = (meal) => !usedMains.has(meal.main.id);
   for (let index = 0; index < count; index += 1) {
+    const avoid = dayAvoid[index];
     const score = (meal) => (
-      (groups.has(meal.main.group) ? 6 : 0)
+      (usedMains.get(meal.main.id) ?? 0) * 20
+      + (groups.has(meal.main.group) ? 6 : 0)
       + (sides.has(meal.side.id) ? 4 : 0)
+      + (avoid?.has(meal.main.id) ? 25 : 0)
       + (recentMeals.has(mealKey(meal)) ? 30 : 0)
       + (recentMains.has(meal.main.id) ? (previous.length ? 35 : 7) : 0)
       + (preferFewer ? meal.missing * 5 : 0)
     );
-    const remaining = candidates.filter((meal) => !usedMains.has(meal.main.id));
-    const newChoices = previous.length ? remaining.filter((meal) => !previousMeals.has(mealKey(meal))) : remaining;
-    const pick = (newChoices.length ? newChoices : remaining)
-      .reduce((best, meal) => !best || score(meal) < score(best) ? meal : best, null);
+    const open = candidates.filter((meal) => !usedKeys.has(mealKey(meal)));
+    const fresh = previous.length ? open.filter((meal) => !previousMeals.has(mealKey(meal))) : open;
+    const pool = [fresh.filter(unusedMain), open.filter(unusedMain), fresh, open].find((list) => list.length) ?? [];
+    const pick = pool.reduce((best, meal) => !best || score(meal) < score(best) ? meal : best, null);
     if (!pick) break;
     selected.push(pick);
-    usedMains.add(pick.main.id);
+    usedMains.set(pick.main.id, (usedMains.get(pick.main.id) ?? 0) + 1);
+    usedKeys.add(mealKey(pick));
     sides.add(pick.side.id);
     groups.add(pick.main.group);
   }
   return selected;
 }
 
+function repeatedMainCount(meals) {
+  return meals.length - new Set(meals.map((meal) => meal.main.id)).size;
+}
+
+function withinBudget(meals, prices, { budget, budgetBasis, stock }) {
+  if (budget === null) return meals;
+  return meals.filter((meal) => {
+    const cost = mealCost(meal, prices, budgetBasis === 'extra' ? stock : undefined);
+    return cost !== null && cost <= budget;
+  });
+}
+
 function planMealPeriods(filters, prices, history, previous = []) {
   const { period, stock, budget, budgetBasis, count, preferFewer } = filters;
   const periods = period === 'day' ? Object.keys(mealPeriodLabels) : [period];
   let selectionHistory = history;
+  const dayMains = Array.from({ length: count }, () => new Set());
   return periods.map((period) => {
     let minimum = Infinity;
     const candidates = candidatesFor({ ...filters, period }).filter((meal) => {
@@ -116,10 +150,56 @@ function planMealPeriods(filters, prices, history, previous = []) {
       return cost <= budget;
     });
     const previousMeals = previous.find((group) => group.period === period)?.meals ?? [];
-    const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals);
+    const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals, dayMains);
+    meals.forEach((meal, day) => dayMains[day]?.add(meal.main.id));
     selectionHistory = [...selectionHistory, ...meals.map(mealKey)];
     return { period, candidates, meals, minimum };
   });
+}
+
+// How many meals the current filters could give for one meal period (up to `count`).
+function reachableMeals(filters, prices, period, overrides = {}) {
+  const next = { ...filters, ...overrides, period };
+  const pool = withinBudget(candidatesFor(next), prices, next);
+  return selectMeals(pool, filters.count, [], false).length;
+}
+
+// Single changes that would add meals to a period that has none (or too few). Nothing is
+// applied automatically: the page offers each as a button, and food exclusions are only
+// ever pointed out, never cleared for the user.
+function relaxSuggestions(filters, prices, period) {
+  const { budget, budgetBasis, stock, limit, noHeat, noShopping, excluded, count } = filters;
+  const current = reachableMeals(filters, prices, period);
+  if (current >= count) return [];
+  const suggestions = [];
+  const basisStock = budgetBasis === 'extra' ? stock : undefined;
+  if (budget !== null) {
+    const priced = candidatesFor({ ...filters, period })
+      .map((meal) => ({ meal, cost: mealCost(meal, prices, basisStock) }))
+      .filter(({ cost }) => cost !== null);
+    const reach = (ceiling) => selectMeals(priced.filter(({ cost }) => cost <= ceiling).map(({ meal }) => meal), count, [], false).length;
+    const costs = [...new Set(priced.map(({ cost }) => cost).filter((cost) => cost > budget))].sort((a, b) => a - b);
+    const target = Math.min(count, reach(Infinity));
+    const value = costs.find((cost) => reach(cost) >= Math.max(target, current + 1)) ?? costs.find((cost) => reach(cost) > current);
+    if (value !== undefined) suggestions.push({ type: 'budget', value, meals: reach(value) });
+  }
+  const longer = timeOptions.filter((minutes) => minutes > limit);
+  const reachedAt = (minutes) => reachableMeals(filters, prices, period, { limit: minutes });
+  const bestTime = Math.max(0, ...longer.map(reachedAt));
+  const minutes = longer.find((option) => reachedAt(option) >= Math.min(count, bestTime) && reachedAt(option) > current);
+  if (minutes !== undefined) suggestions.push({ type: 'time', value: minutes, meals: reachedAt(minutes) });
+  const toggles = [['heat', noHeat, { noHeat: false }], ['shopping', noShopping, { noShopping: false }],
+    ['excluded', excluded.size > 0, { excluded: new Set() }]];
+  for (const [type, active, overrides] of toggles) {
+    if (!active) continue;
+    const meals = reachableMeals(filters, prices, period, overrides);
+    if (meals > current) suggestions.push({ type, meals });
+  }
+  if (budget !== null && budgetBasis === 'all') {
+    const meals = reachableMeals(filters, prices, period, { budgetBasis: 'extra' });
+    if (meals > current) suggestions.push({ type: 'basis', meals });
+  }
+  return suggestions;
 }
 
 function formatQuantity(quantity, unit) {

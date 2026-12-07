@@ -2,6 +2,7 @@ const byId = (id) => document.getElementById(id);
 const mealForm = byId('meal-form');
 const consultForm = byId('consult-form');
 const favoriteStorage = 'kurashi-favorites-v1';
+const prefsStorage = 'kurashi-prefs-v1';
 const allFoods = [...new Set(Object.values(recipes).flatMap((group) =>
   group.flatMap((dish) => dish.ingredients.map(([name]) => name)),
 ))].sort((a, b) => a.localeCompare(b, 'ja'));
@@ -9,11 +10,14 @@ const allFoods = [...new Set(Object.values(recipes).flatMap((group) =>
 let activePlan;
 let history = [];
 let checkedItems = new Set();
+let openDays = new Set([0]);
 let favorites = loadFavorites();
 let consultation;
 let ingredientPrices;
 let ingredientPriceNote = '目安の価格を読み込んでいます。';
 let localAi = false;
+let clearArmed = false;
+let clearTimer;
 
 const mainPhotos = {
   salmon: ['fish_grilled.jpg', '焼き魚'],
@@ -23,11 +27,13 @@ const mainPhotos = {
   'chicken-ginger': ['chicken_dish.jpg', '鶏肉料理'],
   'purchased-chicken': ['chicken_dish.jpg', '鶏肉料理'],
   'pork-cabbage': ['pork_dish.jpg', '豚肉料理'],
-  'egg-tomato': ['default.jpg', '家庭の献立'],
-  'egg-spinach': ['default.jpg', '家庭の献立'],
-  'boiled-eggs': ['default.jpg', '家庭の献立'],
+  'pork-moyashi': ['pork_dish.jpg', '豚肉料理'],
+  'egg-tomato': ['default.jpg', '家庭の定食'],
+  'egg-spinach': ['default.jpg', '家庭の定食'],
+  'boiled-eggs': ['default.jpg', '家庭の定食'],
+  'moyashi-egg': ['default.jpg', '家庭の定食'],
   'tuna-cucumber': ['fish_simmered.jpg', '魚料理'],
-  'natto-scallion': ['default.jpg', '家庭の献立'],
+  'natto-scallion': ['default.jpg', '家庭の定食'],
   chickpeas: ['pot_dish.jpg', '煮込み料理'],
 };
 
@@ -44,8 +50,8 @@ function link(href, text, className = '') {
   return node;
 }
 
-function action(text, listener) {
-  const button = element('button', 'button secondary', text);
+function action(text, listener, className = 'button secondary') {
+  const button = element('button', className, text);
   button.type = 'button';
   button.addEventListener('click', listener);
   return button;
@@ -61,6 +67,20 @@ function checkbox(name, value, text = value) {
   return label;
 }
 
+function openPanel(id, topic) {
+  if (topic) {
+    consultForm.elements.topic.value = topic;
+    renderCircumstances();
+  }
+  byId(id).open = true;
+}
+
+function panelLink(id, text, topic, className = 'quiet-link') {
+  const anchor = link('#' + id, text, className);
+  anchor.addEventListener('click', () => openPanel(id, topic));
+  return anchor;
+}
+
 function filterFoodOptions() {
   const query = byId('food-search').value.trim().normalize('NFKC').toLowerCase();
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
@@ -68,12 +88,36 @@ function filterFoodOptions() {
   }
 }
 
+// ---------------------------------------------------------------- saved meals
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+// Older saves hold only {key, people}; the new optional fields are filled in when read.
+function cleanFavorite(item) {
+  if (typeof item?.key !== 'string' || !Number.isInteger(item.people) || item.people < 1 || item.people > 6) return null;
+  const cooked = Array.isArray(item.cooked)
+    ? [...new Set(item.cooked.filter((day) => typeof day === 'string' && dayPattern.test(day)))].sort().slice(-30)
+    : [];
+  return {
+    key: item.key,
+    people: item.people,
+    savedAt: Number.isFinite(item.savedAt) ? item.savedAt : 0,
+    cooked,
+    note: typeof item.note === 'string' ? item.note.slice(0, 80) : '',
+  };
+}
+
 function loadFavorites() {
   try {
     const items = JSON.parse(localStorage.getItem(favoriteStorage) ?? '[]');
-    return Array.isArray(items) ? items.filter((item) =>
-      typeof item?.key === 'string' && Number.isInteger(item.people) && item.people > 0 && item.people <= 6,
-    ).slice(0, 60) : [];
+    if (!Array.isArray(items)) return [];
+    const seen = new Set();
+    return items.map(cleanFavorite).filter((item) => {
+      if (!item) return false;
+      const id = item.key + '|' + item.people;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }).slice(0, 60);
   } catch {
     return [];
   }
@@ -81,10 +125,17 @@ function loadFavorites() {
 
 function recordFavorites() {
   try {
-    localStorage.setItem(favoriteStorage, JSON.stringify(favorites));
+    if (favorites.length) localStorage.setItem(favoriteStorage, JSON.stringify(favorites));
+    else localStorage.removeItem(favoriteStorage);
   } catch {
-    byId('meal-status').textContent = t('このブラウザーでは、ページを開いている間だけ保存できます。');
+    const message = t('このブラウザーでは、ページを開いている間だけ保存できます。');
+    byId('meal-status').textContent = message;
+    byId('saved-status').textContent = message;
   }
+}
+
+function findFavorite(key, people) {
+  return favorites.find((item) => item.key === key && item.people === people);
 }
 
 function restoreMeal(key) {
@@ -98,6 +149,17 @@ function restoreMeal(key) {
   return meal;
 }
 
+function todayString() {
+  const now = new Date();
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function shortDay(day) {
+  const [, month, date] = day.split('-').map(Number);
+  return t('{0}月{1}日', month, date);
+}
+
 function remember(meals) {
   for (const meal of meals) {
     const key = mealKey(meal);
@@ -105,6 +167,71 @@ function remember(meals) {
   }
 }
 
+// ----------------------------------------------------- conditions kept on this device
+function readPrefs() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(prefsStorage) ?? 'null');
+    return prefs && typeof prefs === 'object' && !Array.isArray(prefs) ? prefs : null;
+  } catch {
+    return null;
+  }
+}
+
+function currentPrefs() {
+  const form = new FormData(mealForm);
+  return {
+    people: form.get('people'),
+    limit: form.get('limit'),
+    period: form.get('period'),
+    count: form.get('count'),
+    preparation: form.get('preparation'),
+    budget: form.get('budget') ?? '',
+    budgetBasis: form.get('budgetBasis') ?? 'all',
+    shopping: form.get('shopping'),
+    pantry: form.has('pantry'),
+    stock: form.getAll('stock'),
+    exclude: form.getAll('exclude'),
+  };
+}
+
+function savePrefs() {
+  try {
+    if (byId('remember-prefs').checked) localStorage.setItem(prefsStorage, JSON.stringify(currentPrefs()));
+    else localStorage.removeItem(prefsStorage);
+  } catch {
+    byId('remember-note').textContent = t('このブラウザーでは条件を覚えられません。');
+  }
+}
+
+function applyPrefs(prefs) {
+  const form = mealForm.elements;
+  const setChoice = (field, value) => {
+    if (typeof value !== 'string') return;
+    if (field instanceof RadioNodeList) field.value = value;
+    else if ([...field.options].some((option) => option.value === value)) field.value = value;
+  };
+  for (const name of ['people', 'limit', 'period', 'count', 'preparation', 'shopping']) setChoice(form[name], prefs[name]);
+  if (typeof prefs.budget === 'string' && /^\d{1,6}$/.test(prefs.budget)) form.budget.value = prefs.budget;
+  setChoice(form.budgetBasis, prefs.budgetBasis);
+  if (typeof prefs.pantry === 'boolean') form.pantry.checked = prefs.pantry;
+  for (const [name, values] of [['stock', prefs.stock], ['exclude', prefs.exclude]]) {
+    const chosen = new Set(Array.isArray(values) ? values.filter((value) => typeof value === 'string') : []);
+    for (const input of mealForm.querySelectorAll(`[name="${name}"]`)) input.checked = chosen.has(input.value);
+  }
+  if (prefs.preparation === 'no-heat' || prefs.stock?.length || prefs.exclude?.length || (prefs.shopping && prefs.shopping !== 'any')) {
+    byId('stock-settings').open = true;
+  }
+}
+
+function syncBudgetFields() {
+  const value = mealForm.elements.budget.value.trim();
+  byId('basis-label').hidden = value === '';
+  for (const button of document.querySelectorAll('[data-budget]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.budget === value));
+  }
+}
+
+// ------------------------------------------------------------------- planning
 function mealFilters() {
   const form = new FormData(mealForm);
   const stock = new Set(form.getAll('stock'));
@@ -131,12 +258,20 @@ function planMeals(discover = false) {
   const groups = planMealPeriods(filters, ingredientPrices, history, discover ? activePlan.groups : []);
   activePlan = { groups, filters };
   checkedItems = new Set();
+  openDays = new Set([0]);
   remember(groups.flatMap((group) => group.meals));
+  if (!discover) savePrefs();
   renderPlan();
 }
 
+function showResult() {
+  byId('meal-result-heading').focus({ preventScroll: true });
+  const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  byId('meal-result').scrollIntoView({ block: 'start', behavior: quiet ? 'auto' : 'smooth' });
+}
+
 function planEntries(groups) {
-  const days = Math.max(...groups.map((group) => group.meals.length));
+  const days = Math.max(0, ...groups.map((group) => group.meals.length));
   return Array.from({ length: days }, (_, day) =>
     groups.map((group) => ({ day, group, meal: group.meals[day] })),
   );
@@ -161,7 +296,7 @@ function dishInstructions(dish, people) {
   return block;
 }
 
-function mealCard(meal, people, title, stock) {
+function mealCard(meal, people, title, { stock, showExtra = false } = {}) {
   const card = element('article', 'panel menu-card');
   const [file, subject] = mainPhotos[meal.main.id] ?? ['tofu_dish.jpg', '豆腐料理'];
   const figure = element('figure', 'meal-photo');
@@ -169,12 +304,13 @@ function mealCard(meal, people, title, stock) {
   photo.src = 'assets/' + file;
   photo.alt = t('{0}の参考写真', t(subject));
   photo.loading = 'lazy';
-  figure.append(photo, element('figcaption', 'muted small', t('{0}の参考写真', t(subject))));
+  photo.decoding = 'async';
+  figure.append(photo, element('figcaption', 'muted small', t('盛り付けの参考写真（{0}）です。この料理そのものや分量とは異なります。', t(subject))));
   const cost = mealCost(meal, ingredientPrices);
   const extra = stock ? mealCost(meal, ingredientPrices, stock) : null;
   const summary = [t('{0}人分', people), t('約{0}分', meal.minutes)];
   if (cost !== null) summary.push(t('食材費の目安 1人約{0}円', cost));
-  if (extra !== null) summary.push(t('買い足し分 1人約{0}円', extra));
+  if (extra !== null && (showExtra || extra !== cost)) summary.push(t('買い足し分 1人約{0}円', extra));
   card.append(
     element('p', 'menu-kicker', title),
     element('h3', 'menu-title', dishCopy(meal.main, 0)),
@@ -193,19 +329,20 @@ function mealCard(meal, people, title, stock) {
   details.append(link(
     'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/syokuchu/01_00008.html',
     t('食材の扱いと加熱の目安'),
+    'quiet-link',
   ));
   card.append(details);
   return card;
 }
 
 function toggleFavorite(key, people) {
-  const isSaved = favorites.some((item) => item.key === key && item.people === people);
-  favorites = isSaved
-    ? favorites.filter((item) => item.key !== key || item.people !== people)
-    : [{ key, people }, ...favorites].slice(0, 60);
+  const existing = findFavorite(key, people);
+  favorites = existing
+    ? favorites.filter((item) => item !== existing)
+    : [{ key, people, savedAt: Date.now(), cooked: [], note: '' }, ...favorites].slice(0, 60);
   recordFavorites();
   renderFavorites();
-  return !isSaved;
+  return !existing;
 }
 
 function favoriteLabel(button, isSaved) {
@@ -213,92 +350,246 @@ function favoriteLabel(button, isSaved) {
   button.setAttribute('aria-pressed', String(isSaved));
 }
 
-function renderPlan() {
-  const { groups, filters } = activePlan;
-  const { people, count, stock, budget, budgetBasis, noHeat, noShopping, limit } = filters;
-  const entries = planEntries(groups);
-  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
-  const status = byId('meal-status');
-  status.textContent = meals.length === 0
-    ? t('条件に合う献立が見つかりませんでした。予算や調理時間、食材の条件を変えると探し直せます。')
-    : meals.length < count * groups.length
-      ? t('希望した{0}食のうち、条件に合う{1}食を表示しています。', count * groups.length, meals.length)
-      : t('調理時間の目安 {0}分以内で検索しました。', limit);
-  status.classList.toggle('empty', !meals.length);
+// ------------------------------------------------------- result: status and recovery
+function basisName(basis) {
+  return t(basis === 'extra' ? '買い足す食材だけ' : '使う食材すべて');
+}
+
+function statusMessage({ groups, filters }, meals) {
+  const { count, limit, budget, budgetBasis } = filters;
+  if (!meals.length) return t('条件に合う献立が見つかりませんでした。下の案から条件を変えて探し直せます。');
+  const requested = count * groups.length;
+  const lead = meals.length < requested
+    ? t('希望した{0}食のうち、条件に合う{1}食を表示しています。', requested, meals.length)
+    : t('{0}食分の候補を表示しています。', meals.length);
+  const detail = [t('調理時間の目安 {0}分以内', limit)];
+  if (budget !== null) detail.push(t('1人1食 {0}円以内（{1}）', budget, basisName(budgetBasis)));
+  const repeats = groups.reduce((sum, group) => sum + repeatedMainCount(group.meals), 0);
+  const lines = [lead, detail.join(' · ')];
+  if (repeats) lines.push(t('条件に合う主菜の種類が日数より少ないため、同じ主菜を別の副菜や主食と組み合わせて繰り返しています。'));
+  return lines.join('\n');
+}
+
+const relaxLabels = {
+  budget: ({ value, meals }) => t('予算を{0}円にして探し直す（{1}食）', value, meals),
+  time: ({ value, meals }) => t('調理時間を{0}分以内にして探し直す（{1}食）', value, meals),
+  heat: ({ meals }) => t('加熱ありも含めて探し直す（{0}食）', meals),
+  shopping: ({ meals }) => t('買い足しありも含めて探し直す（{0}食）', meals),
+  excluded: () => t('使わない食材の指定を見直す'),
+  basis: () => t('家にある食材を選んで、買い足す分だけで探す'),
+};
+
+function applyRelax({ type, value }) {
+  const form = mealForm.elements;
+  if (type === 'excluded' || type === 'basis') {
+    if (type === 'basis') form.budgetBasis.value = 'extra';
+    byId('stock-settings').open = true;
+    const target = byId(type === 'excluded' ? 'exclude-fieldset' : 'stock-fieldset');
+    target.scrollIntoView({ block: 'center' });
+    target.querySelector('input')?.focus();
+    byId('meal-status').textContent = t(type === 'excluded'
+      ? '使わない食材を見直してから「この条件で探す」を押してください。'
+      : '家にある食材を選んでから「この条件で探す」を押してください。');
+    return;
+  }
+  if (type === 'budget') {
+    form.budget.value = String(value);
+    syncBudgetFields();
+  }
+  if (type === 'time') form.limit.value = String(value);
+  if (type === 'heat') form.preparation.value = 'any';
+  if (type === 'shopping') form.shopping.value = 'any';
+  planMeals();
+  showResult();
+}
+
+function renderRecovery(groups, filters, meals) {
   const recovery = byId('meal-recovery');
   recovery.replaceChildren();
-  for (const { period, minimum, meals } of groups) {
-    if (meals.length || !Number.isFinite(minimum) || minimum <= budget) continue;
-    const basis = t(budgetBasis === 'extra' ? '買い足す食材だけ' : '使う食材すべて');
-    recovery.append(element('p', 'small', t('{0}でほかの条件を保つと、{1}の目安は1人{2}円からです。', t(mealPeriodLabels[period]), basis, minimum)));
+  const { budget, budgetBasis, noHeat, noShopping, count } = filters;
+  const short = groups.filter((group) => group.meals.length < count);
+  if (short.length) {
+    const box = element('div', 'panel recovery');
+    for (const { period, meals: found, minimum } of short) {
+      const name = t(mealPeriodLabels[period]);
+      if (!found.length) box.append(element('p', '', t('{0}は、条件に合う献立がありません。', name)));
+      else if (groups.length > 1) box.append(element('p', '', t('{0}は{1}日分のうち{2}日分を表示しています。', name, count, found.length)));
+      if (budget !== null && Number.isFinite(minimum) && minimum > budget) {
+        box.append(element('p', 'small', t('{0}でほかの条件を保つと、{1}の目安は1人{2}円からです。', name, basisName(budgetBasis), minimum)));
+      }
+    }
+    if (budget === 0 && budgetBasis === 'all') {
+      box.append(element('p', 'small', t('手持ちの食材だけで作る場合は、予算の対象を「買い足す食材だけ」にして、家にある食材を選んでください。')));
+    }
+    const merged = new Map();
+    for (const group of short) {
+      for (const suggestion of relaxSuggestions(filters, ingredientPrices, group.period)) {
+        const previous = merged.get(suggestion.type);
+        if (!previous) merged.set(suggestion.type, { ...suggestion });
+        else {
+          previous.meals += suggestion.meals;
+          if (suggestion.value !== undefined) previous.value = Math.max(previous.value, suggestion.value);
+        }
+      }
+    }
+    const choices = element('div', 'recovery-actions');
+    for (const type of Object.keys(relaxLabels)) {
+      const suggestion = merged.get(type);
+      if (suggestion) choices.append(action(relaxLabels[type](suggestion), () => applyRelax(suggestion)));
+    }
+    if (choices.children.length) {
+      box.append(element('p', 'small', t('次のどれかを選ぶと、候補が増えます。')), choices);
+    }
+    const next = element('p', 'small recovery-links');
+    next.append(
+      panelLink('dining', t('予算内の外食を探す')),
+      document.createTextNode(' '),
+      panelLink('consult', t('食費や食材の用意を相談する'), 'money'),
+    );
+    box.append(next);
+    recovery.append(box);
   }
-  if (!recovery.children.length && !meals.length && noShopping) {
+  if (!meals.length && noShopping && !short.length) {
     recovery.append(element('p', 'small', t('「買い足しなし」を選んでいます。手持ち食材を確認するか、買い足しの条件を変更できます。')));
-  } else if (!recovery.children.length && !meals.length && noHeat) {
+  } else if (!meals.length && noHeat && !short.length) {
     recovery.append(element('p', 'small', t('加熱なしで探しています。加熱できる場合は、調理方法の指定を変えると候補が広がります。')));
   }
   if (meals.length && noHeat) {
     recovery.append(element('p', 'small', t('加工品は包装の表示を確認し、そのまま食べられる商品を使ってください。')));
   }
-  const days = entries.map((dayEntries, day) => {
-    const dayPanel = element('section', 'meal-day');
-    if (count > 1) dayPanel.append(element('h4', 'meal-day-heading', t('{0}日目', day + 1)));
-    if (groups.length > 1 && dayEntries.every(({ meal }) => meal)) {
-      const amount = estimateCost(groceries(dayEntries.map(({ meal }) => meal), 1), ingredientPrices);
-      if (amount !== null) dayPanel.append(element('p', 'small muted', t('3食の食材費の目安 1人約{0}円', amount)));
-    }
-    for (const { group, meal } of dayEntries) {
-      const title = t(mealPeriodLabels[group.period]);
-      if (meal) dayPanel.append(planCard(meal, group, day, title));
-      else dayPanel.append(element('p', 'empty', t('{0}は、条件に合う献立がありません。', title)));
-    }
-    return dayPanel;
-  });
-  function planCard(meal, group, day, title) {
-    const card = mealCard(meal, people, title, stock);
-    card.dataset.period = group.period;
-    const buttons = element('div', 'actions');
-    const key = mealKey(meal);
-    const otherSides = group.candidates.filter((candidate) =>
-      candidate.main.id === meal.main.id && candidate.staple.id === meal.staple.id && candidate.side.id !== meal.side.id,
-    );
-    if (otherSides.length) {
-      const swapId = 'swap-' + group.period + '-' + day;
-      const swap = action(t('副菜を替える'), () => {
-        const replacement = selectMeals(otherSides, 1, history, true)[0];
-        group.meals[day] = replacement;
-        checkedItems.clear();
-        remember([replacement]);
-        renderPlan();
-        byId(swapId)?.focus();
-        status.textContent = t('副菜を「{0}」に替えました。', dishCopy(replacement.side, 0));
-      });
-      swap.id = swapId;
-      buttons.append(swap);
-    }
-    const save = action('', () => favoriteLabel(save, toggleFavorite(key, people)));
-    favoriteLabel(save, favorites.some((item) => item.key === key && item.people === people));
-    buttons.append(save);
-    card.append(buttons);
-    return card;
+}
+
+// ------------------------------------------------------------- result: the days
+function dayCostText(dayEntries, filters) {
+  const meals = dayEntries.map(({ meal }) => meal).filter(Boolean);
+  if (!meals.length) return '';
+  const { stock, budgetBasis } = filters;
+  const costs = planCosts(meals, 1, stock, ingredientPrices);
+  const amount = budgetBasis === 'extra' ? costs.extra : costs.all;
+  return amount === null ? '' : t('1人約{0}円', amount);
+}
+
+function planCard(meal, group, day, title, filters) {
+  const { people, stock, budgetBasis } = filters;
+  const card = mealCard(meal, people, title, { stock, showExtra: budgetBasis === 'extra' });
+  card.dataset.period = group.period;
+  const buttons = element('div', 'actions');
+  const key = mealKey(meal);
+  const otherSides = group.candidates.filter((candidate) =>
+    candidate.main.id === meal.main.id && candidate.staple.id === meal.staple.id && candidate.side.id !== meal.side.id,
+  );
+  if (otherSides.length) {
+    const swapId = 'swap-' + group.period + '-' + day;
+    const swap = action(t('副菜を替える'), () => {
+      const replacement = selectMeals(otherSides, 1, history, true)[0];
+      group.meals[day] = replacement;
+      checkedItems.clear();
+      remember([replacement]);
+      renderPlan();
+      byId(swapId)?.focus();
+      byId('meal-status').textContent = t('副菜を「{0}」に替えました。', dishCopy(replacement.side, 0));
+    });
+    swap.id = swapId;
+    buttons.append(swap);
   }
-  byId('menus').replaceChildren(...days);
+  const save = action('', () => favoriteLabel(save, toggleFavorite(key, people)));
+  favoriteLabel(save, Boolean(findFavorite(key, people)));
+  buttons.append(save);
+  card.append(buttons);
+  return card;
+}
+
+function dayPanel(dayEntries, day, filters) {
+  const { count } = filters;
+  const periods = dayEntries.length;
+  const weekly = count > 1;
+  const host = element(weekly ? 'details' : 'section', weekly ? 'day-card' : 'meal-day');
+  const body = element('div', 'day-body');
+  if (periods > 1 && dayEntries.every(({ meal }) => meal)) {
+    const meals = dayEntries.map(({ meal }) => meal);
+    const costs = planCosts(meals, 1, filters.stock, ingredientPrices);
+    const parts = [];
+    if (costs.all !== null) parts.push(t('3食の食材費の目安 1人約{0}円', costs.all));
+    if (costs.extra !== null && costs.extra !== costs.all) parts.push(t('買い足し分 1人約{0}円', costs.extra));
+    if (parts.length) body.append(element('p', 'small muted day-total', parts.join(' · ')));
+  }
+  for (const { group, meal } of dayEntries) {
+    const title = t(mealPeriodLabels[group.period]);
+    if (meal) body.append(planCard(meal, group, day, title, filters));
+    else body.append(element('p', 'empty', t('{0}は、条件に合う献立がありません。', title)));
+  }
+  if (!weekly) {
+    if (count === 1 && periods === 1) return body;
+    host.append(body);
+    return host;
+  }
+  const summary = element('summary', 'day-summary');
+  const dishes = element('span', 'day-dishes');
+  for (const { group, meal } of dayEntries) {
+    const line = element('span', 'day-dish');
+    if (periods > 1) line.append(element('span', 'day-period', t(mealPeriodLabels[group.period])));
+    line.append(element('span', 'day-title', meal ? dishCopy(meal.main, 0) : t('候補なし')));
+    dishes.append(line);
+  }
+  summary.append(element('span', 'day-name', t('{0}日目', day + 1)), dishes, element('span', 'day-cost', dayCostText(dayEntries, filters)));
+  host.open = openDays.has(day);
+  host.addEventListener('toggle', () => {
+    if (host.open) openDays.add(day);
+    else openDays.delete(day);
+    syncDayToggle();
+  });
+  host.append(summary, body);
+  return host;
+}
+
+function syncDayToggle() {
+  const days = activePlan ? planEntries(activePlan.groups).length : 0;
+  const allOpen = days > 0 && openDays.size >= days;
+  const button = byId('toggle-days');
+  button.textContent = t(allOpen ? 'すべての日を閉じる' : 'すべての日を開く');
+  button.setAttribute('aria-pressed', String(allOpen));
+}
+
+function costLines(meals, people, stock) {
+  const costs = planCosts(meals, people, stock, ingredientPrices);
+  const lines = [];
+  if (costs.extra !== null) lines.push(t('表示中の{0}食分・{1}人の買い足し使用分 約{2}円', meals.length, people, costs.extra));
+  if (costs.all !== null && costs.all !== costs.extra) lines.push(t('使う食材すべての使用分 約{0}円', costs.all));
+  if (costs.extra === null && costs.all === null) {
+    lines.push(ingredientPrices ? t('一部の食材は単価が分からないため、金額は表示しません。') : t('食材費を読み込めませんでした。人数や調理時間で献立を探せます。'));
+  } else {
+    lines.push(t('金額は使用分を1円未満切り上げた試算です。包装単位でのお支払いとは異なります。'));
+  }
+  return lines;
+}
+
+function renderPlan() {
+  if (!activePlan) return;
+  const { groups, filters } = activePlan;
+  const { people, count, stock } = filters;
+  const entries = planEntries(groups);
+  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
+  const status = byId('meal-status');
+  status.textContent = statusMessage(activePlan, meals);
+  status.classList.toggle('empty', !meals.length);
+  renderRecovery(groups, filters, meals);
+  byId('menus').replaceChildren(...entries.map((dayEntries, day) => dayPanel(dayEntries, day, filters)));
+  byId('week-tools').hidden = !(count > 1 && entries.length > 1);
+  syncDayToggle();
   byId('menu-actions').hidden = !meals.length;
-  byId('discover').disabled = !groups.some((group) => {
+  const noOther = !groups.some((group) => {
     const visible = new Set(group.meals.map(mealKey));
     return group.candidates.some((meal) => !visible.has(mealKey(meal)));
   });
+  byId('discover').disabled = noOther;
+  byId('discover-note').hidden = !noOther || !meals.length;
   const list = byId('buying-list');
   list.replaceChildren();
-  if (!meals.length) {
-    list.append(link('#other-options', t('外食や食事の支援先を見る'), 'quiet-link'));
-    return;
-  }
+  if (!meals.length) return;
   const panel = element('div', 'panel groceries');
   panel.append(element('h3', '', t('買い足すもの')));
   const items = groceries(meals, people, stock);
-  const amount = estimateCost(items, ingredientPrices);
-  if (amount !== null) panel.append(element('p', 'small muted', t('表示中の{0}食分・{1}人の買い足し使用分 約{2}円', meals.length, people, amount)));
+  for (const line of costLines(meals, people, stock)) panel.append(element('p', 'small muted', line));
   if (!items.length) panel.append(element('p', 'muted', t('選んだ食材で作れます。必要な量がそろっているか確認してください。')));
   for (const { name, quantity, unit } of items) {
     const key = `${name}/${unit}`;
@@ -315,28 +606,92 @@ function renderPlan() {
   list.append(panel);
 }
 
-function renderFavorites() {
-  const container = byId('favorites');
-  const cards = [];
-  for (const { key, people } of favorites) {
-    const meal = restoreMeal(key);
-    if (!meal) continue;
-    const card = mealCard(meal, people, t('保存した献立'));
-    const buttons = element('div', 'actions');
-    buttons.append(
-      action(t('印刷'), () => printMeals([{ meal }], people, new Set(['水']))),
-      action(t('保存を取り消す'), () => {
-        toggleFavorite(key, people);
-        renderPlan();
-        byId('saved-title').focus();
-      }),
-    );
-    card.append(buttons);
-    cards.push(card);
+// ----------------------------------------------------------------- saved list
+function savedItems() {
+  const items = favorites.map((item) => ({ item, meal: restoreMeal(item.key) })).filter(({ meal }) => meal);
+  if (byId('saved-sort').value === 'cost') {
+    const price = ({ meal }) => mealCost(meal, ingredientPrices) ?? Infinity;
+    items.sort((a, b) => price(a) - price(b));
   }
-  container.replaceChildren(...(cards.length ? cards : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
+  return items;
 }
 
+function savedCard({ item, meal }) {
+  const { key, people } = item;
+  const id = key + '|' + people;
+  const card = mealCard(meal, people, t('保存した献立'));
+  const today = todayString();
+  const cookedToday = item.cooked.includes(today);
+  const log = element('div', 'cook-log');
+  log.append(element('p', 'small', item.cooked.length
+    ? t('作った日: {0}（{1}回）', item.cooked.slice(-3).reverse().map(shortDay).join('、'), item.cooked.length)
+    : t('「作った」の記録はまだありません。')));
+  const note = element('label', 'note-field', t('工夫メモ（任意・80字まで）'));
+  const input = element('input');
+  input.type = 'text';
+  input.maxLength = 80;
+  input.value = item.note;
+  input.autocomplete = 'off';
+  input.addEventListener('change', () => {
+    item.note = input.value.slice(0, 80);
+    recordFavorites();
+  });
+  note.append(input);
+  const buttons = element('div', 'actions');
+  const cook = action(cookedToday ? t('今日作った · 取り消す') : t('作った（今日）'), () => {
+    item.cooked = cookedToday ? item.cooked.filter((day) => day !== today) : [...item.cooked, today].slice(-30);
+    recordFavorites();
+    renderFavorites(id);
+  });
+  cook.dataset.focusId = id;
+  cook.setAttribute('aria-pressed', String(cookedToday));
+  buttons.append(
+    cook,
+    action(t('印刷'), () => printMeals([{ meal }], people, new Set(['水']))),
+    action(t('保存を取り消す'), () => {
+      toggleFavorite(key, people);
+      renderPlan();
+      byId('saved-title').focus();
+    }),
+  );
+  card.append(log, note, buttons);
+  return card;
+}
+
+function renderFavorites(focusId) {
+  const container = byId('favorites');
+  const items = savedItems();
+  container.replaceChildren(...(items.length ? items.map(savedCard) : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
+  byId('saved-tools').hidden = !favorites.length;
+  const count = byId('saved-count');
+  count.textContent = items.length ? ` (${items.length})` : '';
+  count.setAttribute('aria-label', items.length ? t('{0}件', items.length) : '');
+  if (focusId) [...container.querySelectorAll('[data-focus-id]')].find((node) => node.dataset.focusId === focusId)?.focus();
+}
+
+function clearSaved() {
+  if (!clearArmed) {
+    clearArmed = true;
+    byId('saved-clear').textContent = t('もう一度押すと、保存と記録をすべて削除します');
+    byId('saved-status').textContent = t('削除すると元に戻せません。');
+    clearTimer = setTimeout(resetClear, 6000);
+    return;
+  }
+  resetClear();
+  favorites = [];
+  recordFavorites();
+  renderFavorites();
+  renderPlan();
+  byId('saved-status').textContent = t('保存した献立と記録をすべて削除しました。');
+}
+
+function resetClear() {
+  clearArmed = false;
+  clearTimeout(clearTimer);
+  byId('saved-clear').textContent = t('保存と記録をすべて削除');
+}
+
+// ---------------------------------------------------------------------- print
 function printMeals(entries, people, stock) {
   const sheet = byId('print-sheet');
   const title = element('h1', '', t('献立カード'));
@@ -346,22 +701,27 @@ function printMeals(entries, people, stock) {
     const label = group ? t('{0}日目', day + 1) + ' · ' + t(mealPeriodLabels[group.period]) + ' · ' : '';
     const name = label + dishCopy(meal.main, 0);
     section.append(element('h2', '', name), element('p', '', t('調理の目安 約{0}分', meal.minutes)));
+    const cost = mealCost(meal, ingredientPrices);
+    if (cost !== null) section.append(element('p', '', t('食材費の目安 1人約{0}円', cost)));
     for (const role of mealRoles) section.append(dishInstructions(meal[role], people));
     sheet.append(section);
   }
+  const meals = entries.map(({ meal }) => meal);
   const shopping = element('section', 'print-shopping');
   shopping.append(element('h2', '', t('買い足すもの')));
   const list = element('ul');
-  for (const { name, quantity, unit } of groceries(entries.map(({ meal }) => meal), people, stock)) {
+  for (const { name, quantity, unit } of groceries(meals, people, stock)) {
     list.append(element('li', '', `${t(name)} ${formatQuantity(quantity, unit)}`));
   }
   shopping.append(list.children.length ? list : element('p', '', t('買い足しなし')));
+  for (const line of costLines(meals, people, stock)) shopping.append(element('p', '', line));
   shopping.append(element('p', '', t('買い物や調理が難しいときは、お住まいの市区町村の福祉窓口へ。高齢の方の生活・介護は地域包括支援センターでも相談できます。')));
   sheet.append(shopping);
   document.body.classList.add('printing');
   window.print();
 }
 
+// -------------------------------------------------------------- consultation
 function renderCircumstances() {
   const topic = consultForm.elements.topic.value;
   const field = byId('circumstances');
@@ -388,6 +748,8 @@ function renderContact(contact) {
   const title = contact.areaNames ? t('地域包括支援センター（{0}）', t(contact.title.replace('地域包括支援センター', ''))) : t(contact.title);
   const description = contact.areaNames ? t(contact.description, contact.areaNames.map((area) => t(area)).join(siteLanguage === 'en' ? ', ' : '・')) : t(contact.description);
   card.append(element('h3', '', siteLanguage === 'ja' ? contact.title : title), element('p', 'muted', description));
+  if (contact.hours) card.append(element('p', 'contact-hours', t('受付時間：{0}', t(contact.hours))));
+  if (contact.note) card.append(element('p', 'muted', t(contact.note)));
   const actions = element('div', 'actions');
   for (const [phone, location] of contact.phones ?? []) {
     const label = location ? `${t(location)} ${phone}` : t('{0} に電話', phone);
@@ -430,6 +792,9 @@ function renderConsultation() {
   if (consultation.generated === undefined) japaneseMemo.value = japanese + japanesePreferred;
   consultation.generated = memoText;
   byId('contacts').replaceChildren(...contacts.map(renderContact));
+  if (contacts.some((contact) => contact.hours || contact.note || contact.phones)) {
+    byId('contacts').append(element('p', 'support-followup', t('窓口の受付時間や対象は、2026年12月6日に市などの公式ページで確認した内容です。変更されることがあるので、行く前に電話か公式ページで確認してください。この画面は市や各窓口とは関係なく、利用を保証するものではありません。')));
+  }
   if (topic === 'foreign') {
     if (selected.includes('今日食べるものの用意が難しい')) {
       byId('contacts').prepend(element('p', 'panel', t('今日の食べ物が足りないときは、相談の最初にそのことを伝えて、今日利用できる食料支援を尋ねてください。')));
@@ -482,6 +847,7 @@ async function assistMemo() {
   }
 }
 
+// --------------------------------------------------------------------- set-up
 byId('stock-list').append(...allFoods.filter((food) => !pantryStaples.includes(food)).map((food) => checkbox('stock', food, t(food))));
 byId('exclude-list').append(...allFoods.map((food) => checkbox('exclude', food, t(food))));
 byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
@@ -491,7 +857,33 @@ byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a
 mealForm.addEventListener('submit', (event) => {
   event.preventDefault();
   planMeals();
-  byId('meal-result-heading').focus();
+  showResult();
+});
+for (const button of document.querySelectorAll('[data-quick]')) {
+  button.addEventListener('click', () => {
+    mealForm.elements.period.value = button.dataset.quick;
+    mealForm.elements.count.value = '1';
+    planMeals();
+    showResult();
+  });
+}
+for (const button of document.querySelectorAll('[data-budget]')) {
+  button.addEventListener('click', () => {
+    mealForm.elements.budget.value = button.dataset.budget;
+    syncBudgetFields();
+  });
+}
+mealForm.elements.budget.addEventListener('input', syncBudgetFields);
+byId('remember-prefs').addEventListener('change', () => {
+  savePrefs();
+  byId('remember-note').textContent = t(byId('remember-prefs').checked
+    ? 'この端末に条件を保存しました。オフにすると消えます。'
+    : '覚えた条件を消しました。');
+});
+byId('change-conditions').addEventListener('click', (event) => {
+  event.preventDefault();
+  mealForm.scrollIntoView({ block: 'start' });
+  mealForm.querySelector('input[type="radio"]:checked')?.focus();
 });
 byId('food-search').addEventListener('input', filterFoodOptions);
 mealForm.elements.budgetBasis.addEventListener('change', () => {
@@ -499,12 +891,21 @@ mealForm.elements.budgetBasis.addEventListener('change', () => {
 });
 byId('discover').addEventListener('click', () => {
   planMeals(true);
-  byId('meal-result-heading').focus();
+  showResult();
+});
+byId('toggle-days').addEventListener('click', () => {
+  const days = planEntries(activePlan.groups).length;
+  const open = openDays.size < days;
+  openDays = open ? new Set(Array.from({ length: days }, (_, day) => day)) : new Set();
+  for (const card of byId('menus').querySelectorAll('details.day-card')) card.open = open;
+  syncDayToggle();
 });
 byId('print-menu').addEventListener('click', () => {
   const entries = planEntries(activePlan.groups).flat().filter(({ meal }) => meal);
   printMeals(entries, activePlan.filters.people, activePlan.filters.stock);
 });
+byId('saved-sort').addEventListener('change', () => renderFavorites());
+byId('saved-clear').addEventListener('click', clearSaved);
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 consultForm.addEventListener('submit', (event) => { event.preventDefault(); showConsultation(); });
 byId('topic').addEventListener('change', renderCircumstances);
@@ -523,6 +924,7 @@ document.addEventListener('kurashi-language-change', () => {
   for (const option of consultForm.elements.topic.options) option.textContent = t(topics[option.value].label);
   for (const option of byId('town').options) option.textContent = t(option.value || '選ばずに探す');
   byId('budget-note').textContent = t(ingredientPriceNote);
+  if (clearArmed) resetClear();
   filterFoodOptions();
   renderPlan();
   renderFavorites();
@@ -537,14 +939,7 @@ byId('saved-title').tabIndex = -1;
 
 for (const sectionId of ['dining', 'consult']) {
   for (const anchor of document.querySelectorAll('a[href="#' + sectionId + '"]')) {
-    anchor.addEventListener('click', () => {
-      const topic = anchor.dataset.supportTopic;
-      if (topic) {
-        consultForm.elements.topic.value = topic;
-        renderCircumstances();
-      }
-      byId(sectionId).open = true;
-    });
+    anchor.addEventListener('click', () => openPanel(sectionId, anchor.dataset.supportTopic));
   }
 }
 function openLinkedPanel() {
@@ -555,7 +950,14 @@ function openLinkedPanel() {
 window.addEventListener('hashchange', openLinkedPanel);
 openLinkedPanel();
 
-planMeals();
+const savedPrefs = readPrefs();
+if (savedPrefs) {
+  byId('remember-prefs').checked = true;
+  applyPrefs(savedPrefs);
+}
+syncBudgetFields();
+// A remembered budget needs the unit prices first; it is planned again when they arrive.
+if (!mealForm.elements.budget.value) planMeals();
 consultForm.elements.topic.value = 'money';
 renderCircumstances();
 renderFavorites();
@@ -566,13 +968,19 @@ fetch('data/ingredient_prices.json').then((response) => {
   ingredientPrices = prices;
   mealForm.elements.budget.disabled = false;
   mealForm.elements.budgetBasis.disabled = false;
+  for (const button of document.querySelectorAll('[data-budget]')) button.disabled = false;
   ingredientPriceNote = '試算用の単価で、レシピに使う分だけを計算します。レジで支払う価格はお店や包装の量によって変わります。';
   byId('budget-note').textContent = t(ingredientPriceNote);
-  renderPlan();
+  // Re-plan so a remembered budget is applied as soon as unit prices are available.
+  if (mealForm.elements.budget.value) planMeals();
+  else renderPlan();
   renderFavorites();
 }).catch(() => {
   ingredientPriceNote = '食材費を読み込めませんでした。人数や調理時間で献立を探せます。';
   byId('budget-note').textContent = t(ingredientPriceNote);
+  mealForm.elements.budget.value = '';
+  syncBudgetFields();
+  if (!activePlan) planMeals();
 });
 if (['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol !== 'file:') {
   fetch('/api/status').then((response) => response.json()).then(({ ai }) => {
