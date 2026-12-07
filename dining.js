@@ -1,3 +1,9 @@
+// "2026-11-26" reads as 2026年11月26日 in Japanese; other languages keep the plain date.
+function checkedDate(day) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  return parts && siteLanguage === 'ja' ? `${parts[1]}年${Number(parts[2])}月${Number(parts[3])}日` : day;
+}
+
 const diningForm = byId('dining-form');
 const diningStation = byId('dining-station');
 const locateDining = byId('dining-locate');
@@ -62,7 +68,13 @@ function diningCard({ place, distance, meals }, index, station) {
   const list = element('ul', 'dining-menu');
   for (const meal of meals) {
     const row = element('li', '', t(meal.title) + ' · ' + t('{0}円', meal.price.toLocaleString('ja-JP')));
-    meal.sources.forEach((url, index) => row.append(link(url, t('公式メニュー') + (meal.sources.length > 1 ? ' ' + (index + 1) : ''))));
+    meal.sources.forEach((url, index) => {
+      const label = t('公式メニュー') + (meal.sources.length > 1 ? ' ' + (index + 1) : '');
+      const source = link(url, label);
+      // Several dishes on one card each have an "official menu" link, so say which dish it belongs to.
+      source.setAttribute('aria-label', t(meal.title) + ' ' + label);
+      row.append(document.createTextNode(' '), source);
+    });
     list.append(row);
   }
   const actions = element('div', 'actions');
@@ -352,7 +364,7 @@ function showDining() {
   else stopStreetMap();
   if (matches.length) {
     diningResults.prepend(element('p', 'muted small dining-prices',
-      t('{0}に確認した公式メニューの税込例です。店舗や時間帯によって変わります。', diningDirectory.checked_on) + ' ' +
+      t('{0}に確認した公式メニューの税込例です。店舗や時間帯によって変わります。', checkedDate(diningDirectory.checked_on)) + ' ' +
       t('営業時間・定休日は店舗ごとに異なるため、出かける前に各店の「公式の店舗情報」で確認してください。')));
   } else {
     const box = element('div', 'panel recovery');

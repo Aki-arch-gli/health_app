@@ -402,3 +402,27 @@ test('saved meals load at start-up, including ones with a cooked record, and unk
   assert.equal(vm.runInContext('favorites[0].cooked.join()', page), '2026-12-01');
   assert.equal(vm.runInContext('favorites[0].note', page), 'ねぎ多め');
 });
+
+test('every seasoning in a recipe is used in its steps, and a seasoning named in the steps is listed', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const seasonings = ['しょうゆ', 'みそ', 'ごま油', '酢', '塩', 'こしょう', '砂糖', 'みりん', '白ごま', 'カレー粉'];
+      const problems = [];
+      for (const role of mealRoles) {
+        for (const dish of recipes[role]) {
+          const names = dish.ingredients.map(([name]) => name);
+          const steps = dish.method.replaceAll('油揚げ', '');
+          for (const name of names.filter((item) => seasonings.includes(item) || item === '油')) {
+            const used = steps.includes(name) || steps.includes('調味料') || (name === '油' && /炒|焼|熱/.test(steps));
+            if (!used) problems.push(dish.id + ' lists ' + name + ' but the steps never use it');
+          }
+          for (const name of [...seasonings, '油']) {
+            const covered = names.includes(name) || (name === '油' && names.includes('ごま油'));
+            if (steps.includes(name) && !covered) problems.push(dish.id + ' uses ' + name + ' in the steps but does not list it');
+          }
+        }
+      }
+      return problems.length === 0 ? true : problems.join('; ');
+    })()
+  `), true);
+});

@@ -549,7 +549,7 @@ const englishDishes = {
   "pork-cabbage": ["Steamed pork and cabbage","Place cabbage and pork in a pan. Add water, cover and steam until the pork is cooked through. Add vinegar and soy sauce."],
   "chickpeas": ["Chickpea and tomato stew","Sauté chopped onion. Add diced tomatoes and drained chickpeas. Simmer until the tomatoes break down, then season."],
   "tuna-tofu": ["Warm tuna and tofu","Drain the tofu on a microwave-safe plate and top with tuna. Heat thoroughly, then add soy sauce and vinegar."],
-  "egg-spinach": ["Spinach omelet","Cook and drain the spinach according to the package. Add it to beaten eggs. Fry both sides until the eggs are cooked."],
+  "egg-spinach": ["Spinach omelet","Cook and drain the spinach according to the package. Add it to beaten eggs. Fry both sides until the eggs are cooked. Sprinkle with pepper."],
   "tofu-scallion": ["Fried tofu with leek dressing","Pan-fry the thick tofu until golden. Mix chopped leek, soy sauce and vinegar and pour over the tofu."],
   "cod-carrot": ["Steamed cod and carrots","Wrap cod, thinly sliced carrot, mushrooms and salt in foil. Place in a pan with water, cover and steam until cooked through."],
   "purchased-chicken": ["Ready-to-eat chicken and cucumber","Choose cooked chicken labelled ready to eat. Follow the package instructions and serve with sliced cucumber and vinegar."],

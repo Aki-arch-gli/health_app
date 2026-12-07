@@ -107,7 +107,8 @@ function openPanel(id, topic) {
 
 function foodGroupList(name, foods) {
   return foodGroupTitles.flatMap((title) => {
-    const members = foods.filter((food) => foodGroupOf(food) === title);
+    const members = foods.filter((food) => foodGroupOf(food) === title)
+      .sort((a, b) => t(a).localeCompare(t(b), siteLanguage));
     if (!members.length) return [];
     const group = element('div', 'food-group');
     const grid = element('div', 'option-grid');
@@ -341,7 +342,7 @@ function dishInstructions(dish, people) {
   const block = element('div', 'instruction');
   const ingredients = dish.ingredients.map(([name, quantity, unit]) =>
     `${t(name)} ${formatQuantity(quantity * people, unit)}`,
-  ).join('、');
+  ).join(siteLanguage === 'en' ? ', ' : '、');
   block.append(element('strong', '', dishCopy(dish, 0)), element('p', '', ingredients), element('p', '', dishCopy(dish, 1)));
   return block;
 }
@@ -903,8 +904,19 @@ async function assistMemo() {
 }
 
 // --------------------------------------------------------------------- set-up
-byId('stock-list').append(...foodGroupList('stock', allFoods.filter((food) => !pantryStaples.includes(food))));
-byId('exclude-list').append(...foodGroupList('exclude', allFoods));
+// The two food lists are rebuilt when the language changes, so each is sorted by the names on screen.
+function buildFoodLists() {
+  const chosen = new Set([...mealForm.querySelectorAll('[name="stock"]:checked, [name="exclude"]:checked')]
+    .map((input) => input.name + '/' + input.value));
+  byId('stock-list').replaceChildren(...foodGroupList('stock', allFoods.filter((food) => !pantryStaples.includes(food))));
+  byId('exclude-list').replaceChildren(...foodGroupList('exclude', allFoods));
+  for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
+    input.checked = chosen.has(input.name + '/' + input.value);
+  }
+  filterFoodOptions();
+  syncFoodCounts();
+}
+buildFoodLists();
 byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
 byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(t(topic.label), key)));
 byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
@@ -975,17 +987,12 @@ byId('foreign-support').addEventListener('click', () => {
   consultForm.elements.topic.focus();
 });
 document.addEventListener('kurashi-language-change', () => {
-  for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
-    input.nextElementSibling.textContent = t(input.value);
-  }
-  for (const title of mealForm.querySelectorAll('.food-group-title')) title.textContent = t(title.parentElement.dataset.title);
-  syncFoodCounts();
+  buildFoodLists();
   byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
   for (const option of consultForm.elements.topic.options) option.textContent = t(topics[option.value].label);
   for (const option of byId('town').options) option.textContent = t(option.value || '選ばずに探す');
   byId('budget-note').textContent = t(ingredientPriceNote);
   if (clearArmed) resetClear();
-  filterFoodOptions();
   renderPlan();
   renderFavorites();
   renderCircumstances();
