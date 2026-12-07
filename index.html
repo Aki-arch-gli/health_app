@@ -101,15 +101,21 @@
             <label>調理方法
               <select name="preparation"><option value="any">指定なし</option><option value="no-heat">加熱なし</option></select>
             </label>
-            <label>食材名で絞る<input type="search" id="food-search" placeholder="豆腐、卵など"></label>
-            <p class="muted">選んだ人数・日数に必要な量が家にある食材を選んでください。</p>
-            <fieldset id="stock-fieldset"><legend>家にある食材</legend><div id="stock-list" class="food-groups"></div></fieldset>
-            <label class="check"><input type="checkbox" name="pantry" checked> 基本の調味料は家にある</label>
-            <p class="muted small" id="pantry-names"></p>
-            <fieldset id="exclude-fieldset"><legend>好みで使わない食材</legend><div id="exclude-list" class="food-groups"></div></fieldset>
             <label>買い足し
               <select name="shopping"><option value="any">指定なし</option><option value="less">なるべく少なく</option><option value="none">買い足しなし</option></select>
             </label>
+            <label>食材名で絞る<input type="search" id="food-search" placeholder="豆腐、卵など"></label>
+            <details class="food-details" id="stock-foods">
+              <summary>家にある食材 <span class="food-count" id="stock-count"></span></summary>
+              <p class="muted">選んだ人数・日数に必要な量が家にある食材を選んでください。</p>
+              <fieldset id="stock-fieldset"><legend class="visually-hidden">家にある食材</legend><div id="stock-list" class="food-groups"></div></fieldset>
+              <label class="check"><input type="checkbox" name="pantry" checked> 基本の調味料は家にある</label>
+              <p class="muted small" id="pantry-names"></p>
+            </details>
+            <details class="food-details" id="exclude-foods">
+              <summary>好みで使わない食材 <span class="food-count" id="exclude-count"></span></summary>
+              <fieldset id="exclude-fieldset"><legend class="visually-hidden">好みで使わない食材</legend><div id="exclude-list" class="food-groups"></div></fieldset>
+            </details>
           </details>
           <button class="button primary full" type="submit">この条件で探す <span aria-hidden="true">→</span></button>
           <div class="remember">

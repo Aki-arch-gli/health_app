@@ -323,3 +323,82 @@ test('a full week of dinners and of three daily meals uses a different main ever
   `), true);
 });
 
+
+test('every catalog ingredient sits in a sensible food group, so shopping lists never bury fresh food under seasonings', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const seasonings = new Set(['水', '塩', '油', 'こしょう', 'みそ', 'しょうゆ', '酢', 'ごま油', 'みりん', '砂糖', '白ごま', 'カレー粉']);
+      const names = new Set(mealRoles.flatMap((role) => recipes[role].flatMap((dish) => dish.ingredients.map(([name]) => name))));
+      const misplaced = [...names].filter((name) => (foodGroupOf(name) === '調味料・その他') !== seasonings.has(name));
+      const meals = [{staple: recipes.staple[0], main: recipes.main[0], side: recipes.side[0]}];
+      const grouped = groupedGroceries(groceries(meals, 1));
+      const count = grouped.reduce((sum, [, members]) => sum + members.length, 0);
+      return misplaced.length === 0 && count === groceries(meals, 1).length;
+    })()
+  `), true);
+});
+
+test('a week of three daily meals does not lean on the same ingredient again and again', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = {period:'day', count:7, limit:20, stock:new Set(['水']), excluded:new Set(), budget:null, budgetBasis:'all', preferFewer:false, noShopping:false, noHeat:false};
+      let worst = 0;
+      for (let trial = 0; trial < 12; trial += 1) {
+        const groups = planMealPeriods(filters, prices, trial ? ['rice/x/y'] : []);
+        const uses = new Map();
+        for (const meal of groups.flatMap((group) => group.meals)) {
+          for (const name of variedIngredients(meal)) uses.set(name, (uses.get(name) ?? 0) + 1);
+        }
+        worst = Math.max(worst, ...uses.values());
+      }
+      return worst <= 6;
+    })()
+  `), true);
+});
+
+// Runs app.js against a do-nothing page so start-up code (such as reading saved meals) can be tested.
+function startPage(savedMeals) {
+  const stub = () => new Proxy(function () {}, {
+    get: (target, prop) => {
+      if (prop === Symbol.iterator) return function* () {};
+      if (prop === Symbol.toPrimitive) return () => '';
+      if (prop === 'then') return undefined;
+      if (prop === 'length') return 0;
+      return stub();
+    },
+    set: () => true,
+    apply: () => stub(),
+    construct: () => stub(),
+  });
+  const store = new Map([['kurashi-favorites-v1', JSON.stringify(savedMeals)]]);
+  const page = vm.createContext({
+    console,
+    localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) },
+    document: stub(), window: stub(), navigator: stub(), Option: function () { return stub(); },
+    FormData: function () { return { get: () => null, getAll: () => [], has: () => false }; },
+    fetch: () => new Promise(() => {}), location: { hostname: 'example.org', protocol: 'https:', hash: '' },
+    setTimeout, clearTimeout, siteLanguage: 'ja',
+    t: (text, ...values) => text.replace(/\{(\d+)\}/g, (match, index) => values[index] ?? match),
+  });
+  for (const file of ['recipes.js', 'planner.js', 'support.js']) {
+    vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), page, { filename: file });
+  }
+  try {
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), page, { filename: 'app.js' });
+  } catch {
+    // Start-up past reading the saved meals needs a real page; only what ran before matters here.
+  }
+  return { page, store };
+}
+
+test('saved meals load at start-up, including ones with a cooked record, and unknown dishes are dropped', () => {
+  const { page } = startPage([
+    { key: 'rice/salmon/broccoli', people: 1, savedAt: 1, cooked: ['2026-12-01', 'bad-date'], note: 'ねぎ多め' },
+    { key: 'rice/salmon/komatsuna', people: 2 },
+    { key: 'rice/removed-dish/broccoli', people: 1 },
+    { key: 'rice/salmon/broccoli', people: 9 },
+  ]);
+  assert.equal(vm.runInContext('favorites.length', page), 2);
+  assert.equal(vm.runInContext('favorites[0].cooked.join()', page), '2026-12-01');
+  assert.equal(vm.runInContext('favorites[0].note', page), 'ねぎ多め');
+});

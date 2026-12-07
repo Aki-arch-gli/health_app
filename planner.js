@@ -102,7 +102,9 @@ function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'd
 // main dishes than days does a main repeat (with a different staple or side), so a week is
 // filled instead of silently stopping early. `dayAvoid[day]` lists mains already planned for
 // that day in an earlier meal period.
-function selectMeals(candidates, count, history, preferFewer, previous = [], dayAvoid = []) {
+// `usage` counts how often each ingredient is already planned (shared across the meal periods
+// of one plan), so a week does not lean on the same vegetable or protein again and again.
+function selectMeals(candidates, count, history, preferFewer, previous = [], dayAvoid = [], usage = new Map()) {
   const selected = [];
   const usedMains = new Map();
   const usedKeys = new Set();
@@ -122,6 +124,7 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
       + (recentMeals.has(mealKey(meal)) ? 30 : 0)
       + (recentMains.has(meal.main.id) ? (previous.length ? 35 : 7) : 0)
       + (preferFewer ? meal.missing * 5 : 0)
+      + 2 * variedIngredients(meal).reduce((sum, name) => sum + (usage.get(name) ?? 0), 0)
     );
     const open = candidates.filter((meal) => !usedKeys.has(mealKey(meal)));
     const fresh = previous.length ? open.filter((meal) => !previousMeals.has(mealKey(meal))) : open;
@@ -133,8 +136,16 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
     usedKeys.add(mealKey(pick));
     sides.add(pick.side.id);
     groups.add(pick.main.group);
+    for (const name of variedIngredients(pick)) usage.set(name, (usage.get(name) ?? 0) + 1);
   }
   return selected;
+}
+
+// Ingredients that make a meal feel different: the main and side, minus pantry basics and water.
+function variedIngredients(meal) {
+  meal.varied ??= [...new Set([...meal.main.ingredients, ...meal.side.ingredients].map(([name]) => name))]
+    .filter((name) => name !== '水' && !pantryStaples.includes(name));
+  return meal.varied;
 }
 
 function repeatedMainCount(meals) {
@@ -154,6 +165,7 @@ function planMealPeriods(filters, prices, history, previous = []) {
   const periods = period === 'day' ? Object.keys(mealPeriodLabels) : [period];
   let selectionHistory = history;
   const dayMains = Array.from({ length: count }, () => new Set());
+  const usage = new Map();
   return periods.map((period) => {
     let minimum = Infinity;
     const candidates = candidatesFor({ ...filters, period }).filter((meal) => {
@@ -164,7 +176,7 @@ function planMealPeriods(filters, prices, history, previous = []) {
       return cost <= budget;
     });
     const previousMeals = previous.find((group) => group.period === period)?.meals ?? [];
-    const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals, dayMains);
+    const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals, dayMains, usage);
     meals.forEach((meal, day) => dayMains[day]?.add(meal.main.id));
     selectionHistory = [...selectionHistory, ...meals.map(mealKey)];
     return { period, candidates, meals, minimum };
@@ -229,6 +241,28 @@ function relaxSuggestions(filters, prices, period) {
     if (meals > current) suggestions.push({ type: 'basis', meals });
   }
   return suggestions;
+}
+
+// Foods are listed under a few headings so a long catalog stays easy to scan.
+const foodGroupTitles = ['主食・パン・麺', '肉・魚・卵', '豆腐・大豆・納豆', '野菜・きのこ・いも・海藻', '乳製品', '調味料・その他'];
+const foodGroupMembers = {
+  '主食・パン・麺': ['ご飯', 'もち麦ご飯', '玄米ご飯', '雑穀ご飯', '全粒粉パン', '冷凍うどん', 'ゆでそば', 'オートミール', '市販のおにぎり'],
+  '肉・魚・卵': ['生鮭', '生たら', 'さば水煮缶', 'ツナ水煮缶', 'ちくわ', '鶏むね肉', '鶏もも肉', '鶏ささみ', '鶏ひき肉', '豚こま肉', '豚ひき肉', '加熱済み蒸し鶏', '卵'],
+  '豆腐・大豆・納豆': ['木綿豆腐', '厚揚げ', '油揚げ', '納豆', 'ひよこ豆水煮', '大豆水煮'],
+  '野菜・きのこ・いも・海藻': ['じゃがいも', 'さつまいも', '長ねぎ', 'しょうが', '乾燥わかめ', '焼きのり'],
+  '乳製品': ['スライスチーズ', '無糖ヨーグルト'],
+};
+function foodGroupOf(food) {
+  if (vegetableIngredients.has(food)) return '野菜・きのこ・いも・海藻';
+  return foodGroupTitles.find((title) => foodGroupMembers[title]?.includes(food)) ?? '調味料・その他';
+}
+
+// The shopping list follows the same food groups, so it reads like the sections of a store.
+function groupedGroceries(items) {
+  return foodGroupTitles.flatMap((title) => {
+    const members = items.filter(({ name }) => foodGroupOf(name) === title);
+    return members.length ? [[title, members]] : [];
+  });
 }
 
 function formatQuantity(quantity, unit) {

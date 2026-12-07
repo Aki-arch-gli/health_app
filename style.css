@@ -103,6 +103,9 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .facts > .fact-extra { background: #f6eedd; }
 .facts dt { margin: 0; font-size: .84rem; font-weight: 700; color: var(--muted); }
 .facts dd { margin: .1rem 0 0; font-size: 1.28rem; font-weight: 800; line-height: 1.25; color: var(--ink); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.food-details { margin-top: .3rem; }
+.food-count { font-size: .9rem; font-weight: 700; color: var(--rust); }
 .food-groups { display: grid; gap: .85rem; }
 .food-group-title { margin: 0 0 .2rem; padding-bottom: .2rem; border-bottom: 1px solid var(--line); font-size: .88rem; font-weight: 800; color: var(--green); }
 .meal-photo { margin: 0 0 .8rem; }
@@ -144,6 +147,7 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .groceries ul, .print-shopping ul { padding-left: 1.3rem; }
 .groceries .check { font-size: 1rem; }
 .groceries input:checked + span { text-decoration: line-through; }
+.groceries .food-group-title { margin-top: .9rem; }
 .consult-section { background: #e6ede2; border-radius: 25px; padding: clamp(1rem, 4vw, 2rem); }
 .supplementary { margin-block: 1.5rem; }
 .supplementary summary { width: fit-content; }
@@ -198,7 +202,6 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .recovery { background: #f8f1e6; border-color: #d4bd98; gap: .6rem; display: grid; }
 .recovery-actions { display: grid; gap: .5rem; }
 .recovery-actions .button { justify-content: flex-start; text-align: left; }
-.recovery-links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .help-panel { background: #eef3e9; }
 .help-links { margin: .35rem 0 0; padding-left: 1.2rem; }
 .help-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
@@ -247,4 +250,5 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
   #print-sheet h2 { font-size: 17pt; margin-top: 7mm; }
   #print-sheet .print-menu { break-inside: avoid; }
   #print-sheet .print-menu p { margin-top: .35rem; }
+  #print-sheet h3 { font-size: 13pt; margin: 4mm 0 1mm; }
 }

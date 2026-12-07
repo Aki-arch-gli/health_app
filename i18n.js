@@ -224,6 +224,7 @@ Object.assign(englishText, {
   "今日作った · 取り消す": "Made today · Undo",
   "作った（今日）": "I made this today",
   "{0}件": "{0} saved",
+  "（{0}件選択中）": "({0} selected)",
   "もう一度押すと、保存と記録をすべて削除します": "Press again to delete all saved meals and records",
   "削除すると元に戻せません。": "This cannot be undone.",
   "保存した献立と記録をすべて削除しました。": "All saved meals and records were deleted.",

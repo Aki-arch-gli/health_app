@@ -3,6 +3,8 @@ const mealForm = byId('meal-form');
 const consultForm = byId('consult-form');
 const favoriteStorage = 'kurashi-favorites-v1';
 const prefsStorage = 'kurashi-prefs-v1';
+// Defined before loadFavorites() runs below: saved meals with a cooked list are checked against it.
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const allFoods = [...new Set(Object.values(recipes).flatMap((group) =>
   group.flatMap((dish) => dish.ingredients.map(([name]) => name)),
 ))].sort((a, b) => a.localeCompare(b, 'ja'));
@@ -103,26 +105,6 @@ function openPanel(id, topic) {
   byId(id).open = true;
 }
 
-function panelLink(id, text, topic, className = 'quiet-link') {
-  const anchor = link('#' + id, text, className);
-  anchor.addEventListener('click', () => openPanel(id, topic));
-  return anchor;
-}
-
-// Foods are listed under a few headings so a long catalog stays easy to scan.
-const foodGroupTitles = ['主食・パン・麺', '肉・魚・卵', '豆腐・大豆・納豆', '野菜・きのこ・いも・海藻', '乳製品', '調味料・その他'];
-const foodGroupMembers = {
-  '主食・パン・麺': ['ご飯', 'もち麦ご飯', '玄米ご飯', '雑穀ご飯', '全粒粉パン', '冷凍うどん', 'ゆでそば', 'オートミール', '市販のおにぎり'],
-  '肉・魚・卵': ['生鮭', '生たら', 'さば水煮缶', 'ツナ水煮缶', 'ちくわ', '鶏むね肉', '鶏もも肉', '鶏ささみ', '鶏ひき肉', '豚こま肉', '豚ひき肉', '加熱済み蒸し鶏', '卵'],
-  '豆腐・大豆・納豆': ['木綿豆腐', '厚揚げ', '油揚げ', '納豆', 'ひよこ豆水煮', '大豆水煮'],
-  '野菜・きのこ・いも・海藻': ['じゃがいも', 'さつまいも', '長ねぎ', 'しょうが', '乾燥わかめ', '焼きのり'],
-  '乳製品': ['スライスチーズ', '無糖ヨーグルト'],
-};
-function foodGroupOf(food) {
-  if (vegetableIngredients.has(food)) return '野菜・きのこ・いも・海藻';
-  return foodGroupTitles.find((title) => foodGroupMembers[title]?.includes(food)) ?? '調味料・その他';
-}
-
 function foodGroupList(name, foods) {
   return foodGroupTitles.flatMap((title) => {
     const members = foods.filter((food) => foodGroupOf(food) === title);
@@ -136,8 +118,17 @@ function foodGroupList(name, foods) {
   });
 }
 
+// The two food lists are folded away; their headings say how many foods are chosen.
+function syncFoodCounts() {
+  for (const name of ['stock', 'exclude']) {
+    const chosen = mealForm.querySelectorAll(`[name="${name}"]:checked`).length;
+    byId(`${name}-count`).textContent = chosen ? t('（{0}件選択中）', chosen) : '';
+  }
+}
+
 function filterFoodOptions() {
   const query = byId('food-search').value.trim().normalize('NFKC').toLowerCase();
+  if (query) byId('stock-foods').open = byId('exclude-foods').open = true;
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
     input.closest('label').hidden = !input.checked && ![input.value, t(input.value)].some((name) => name.normalize('NFKC').toLowerCase().includes(query));
   }
@@ -147,8 +138,6 @@ function filterFoodOptions() {
 }
 
 // ---------------------------------------------------------------- saved meals
-const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-
 // Older saves hold only {key, people}; the new optional fields are filled in when read.
 function cleanFavorite(item) {
   if (typeof item?.key !== 'string' || !Number.isInteger(item.people) || item.people < 1 || item.people > 6) return null;
@@ -170,7 +159,7 @@ function loadFavorites() {
     if (!Array.isArray(items)) return [];
     const seen = new Set();
     return items.map(cleanFavorite).filter((item) => {
-      if (!item) return false;
+      if (!item || !restoreMeal(item.key)) return false;
       const id = item.key + '|' + item.people;
       if (seen.has(id)) return false;
       seen.add(id);
@@ -279,6 +268,9 @@ function applyPrefs(prefs) {
   if (prefs.preparation === 'no-heat' || prefs.stock?.length || prefs.exclude?.length || (prefs.shopping && prefs.shopping !== 'any')) {
     byId('stock-settings').open = true;
   }
+  if (prefs.stock?.length) byId('stock-foods').open = true;
+  if (prefs.exclude?.length) byId('exclude-foods').open = true;
+  syncFoodCounts();
 }
 
 function syncBudgetFields() {
@@ -448,6 +440,7 @@ function applyRelax({ type, value }) {
   if (type === 'excluded' || type === 'basis') {
     if (type === 'basis') form.budgetBasis.value = 'extra';
     byId('stock-settings').open = true;
+    byId(type === 'excluded' ? 'exclude-foods' : 'stock-foods').open = true;
     const target = byId(type === 'excluded' ? 'exclude-fieldset' : 'stock-fieldset');
     target.scrollIntoView({ block: 'center' });
     target.querySelector('input')?.focus();
@@ -499,18 +492,11 @@ function renderRecovery(groups, filters, meals) {
     const choices = element('div', 'recovery-actions');
     for (const type of Object.keys(relaxLabels)) {
       const suggestion = merged.get(type);
-      if (suggestion) choices.append(action(relaxLabels[type](suggestion), () => applyRelax(suggestion)));
+      if (suggestion) choices.append(action(relaxLabels[type](suggestion), () => applyRelax(suggestion), choices.children.length ? 'button secondary' : 'button primary'));
     }
     if (choices.children.length) {
       box.append(element('p', 'small', t('次のどれかを選ぶと、候補が増えます。')), choices);
     }
-    const next = element('p', 'small recovery-links');
-    next.append(
-      panelLink('dining', t('予算内の外食を探す')),
-      document.createTextNode(' '),
-      panelLink('consult', t('食費や食材の用意を相談する'), 'money'),
-    );
-    box.append(next);
     recovery.append(box);
   }
   if (!meals.length && noShopping && !short.length) {
@@ -655,19 +641,21 @@ function renderPlan() {
   const items = groceries(meals, people, stock);
   for (const line of costLines(meals, people, stock)) panel.append(element('p', 'small muted', line));
   if (!items.length) panel.append(element('p', 'muted', t('選んだ食材で作れます。必要な量がそろっているか確認してください。')));
-  for (const { name, quantity, unit } of items) {
-    const key = `${name}/${unit}`;
-    const label = checkbox('purchased', key, `${t(name)} ${formatQuantity(quantity, unit)}`);
-    label.firstChild.checked = checkedItems.has(key);
-    label.addEventListener('change', () => {
-      if (label.firstChild.checked) checkedItems.add(key);
-      else checkedItems.delete(key);
-    });
-    panel.append(label);
+  for (const [title, members] of groupedGroceries(items)) {
+    panel.append(element('p', 'food-group-title', t(title)));
+    for (const { name, quantity, unit } of members) {
+      const key = `${name}/${unit}`;
+      const label = checkbox('purchased', key, `${t(name)} ${formatQuantity(quantity, unit)}`);
+      label.firstChild.checked = checkedItems.has(key);
+      label.addEventListener('change', () => {
+        if (label.firstChild.checked) checkedItems.add(key);
+        else checkedItems.delete(key);
+      });
+      panel.append(label);
+    }
   }
-  list.append(element('p', 'small muted', t('献立の組み合わせは農林水産省の食事バランスガイドを参考にしています。')),
+  list.append(panel, element('p', 'small muted', t('献立の組み合わせは農林水産省の食事バランスガイドを参考にしています。')),
     link('https://www.maff.go.jp/j/syokuiku/zissen_navi/balance/guide.html', t('食事バランスガイドを読む'), 'quiet-link'));
-  list.append(panel);
 }
 
 // ----------------------------------------------------------------- saved list
@@ -774,11 +762,13 @@ function printMeals(entries, people, stock) {
   const meals = entries.map(({ meal }) => meal);
   const shopping = element('section', 'print-shopping');
   shopping.append(element('h2', '', t('買い足すもの')));
-  const list = element('ul');
-  for (const { name, quantity, unit } of groceries(meals, people, stock)) {
-    list.append(element('li', '', `${t(name)} ${formatQuantity(quantity, unit)}`));
+  const printed = groceries(meals, people, stock);
+  for (const [title, members] of groupedGroceries(printed)) {
+    const list = element('ul');
+    for (const { name, quantity, unit } of members) list.append(element('li', '', `${t(name)} ${formatQuantity(quantity, unit)}`));
+    shopping.append(element('h3', '', t(title)), list);
   }
-  shopping.append(list.children.length ? list : element('p', '', t('買い足しなし')));
+  if (!printed.length) shopping.append(element('p', '', t('買い足しなし')));
   for (const line of costLines(meals, people, stock)) shopping.append(element('p', '', line));
   shopping.append(element('p', '', t('買い物や調理が難しいときは、お住まいの市区町村の福祉窓口へ。高齢の方の生活・介護は地域包括支援センターでも相談できます。')));
   sheet.append(shopping);
@@ -951,6 +941,9 @@ byId('change-conditions').addEventListener('click', (event) => {
   mealForm.querySelector('input[type="radio"]:checked')?.focus();
 });
 byId('food-search').addEventListener('input', filterFoodOptions);
+mealForm.addEventListener('change', (event) => {
+  if (['stock', 'exclude'].includes(event.target.name)) syncFoodCounts();
+});
 mealForm.elements.budgetBasis.addEventListener('change', () => {
   if (mealForm.elements.budgetBasis.value === 'extra') byId('stock-settings').open = true;
 });
@@ -986,6 +979,7 @@ document.addEventListener('kurashi-language-change', () => {
     input.nextElementSibling.textContent = t(input.value);
   }
   for (const title of mealForm.querySelectorAll('.food-group-title')) title.textContent = t(title.parentElement.dataset.title);
+  syncFoodCounts();
   byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
   for (const option of consultForm.elements.topic.options) option.textContent = t(topics[option.value].label);
   for (const option of byId('town').options) option.textContent = t(option.value || '選ばずに探す');
