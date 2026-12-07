@@ -12,7 +12,7 @@ const englishText = {
   "夕食": "Dinner",
   "献立カード": "Meal plan",
   "{0}日目": "Day {0}",
-  "希望した{0}食のうち、条件に合う{1}食を表示しています。": "Showing {1} of the {0} meals requested.",
+  "希望した{0}食のうち、条件に合う{1}食を表示しています。": "Showing {1} of the {0} {0?meal:meals} requested.",
   "{0}でほかの条件を保つと、{1}の目安は1人{2}円からです。": "For {0} with the other filters, {1} start at about ¥{2} per person.",
   "3食の食材費の目安 1人約{0}円": "Estimated ingredients for all three meals: ¥{0} per person",
   "{0}は、条件に合う献立がありません。": "No matching suggestions for {0}.",
@@ -54,7 +54,7 @@ const englishText = {
   "加熱なしで探しています。加熱できる場合は、調理方法の指定を変えると候補が広がります。": "“No heating” is selected. If you can heat food, change the preparation option to find more meals.",
   "加工品は包装の表示を確認し、そのまま食べられる商品を使ってください。": "Check package labels and use foods that are marked ready to eat.",
   "外食や食事の支援先を見る": "See eating-out options and food support",
-  "表示中の{0}食分・{1}人の買い足し使用分 約{2}円": "Estimated cost of ingredients to buy and use: ¥{2} for {1} people × {0} meals.",
+  "表示中の{0}食分・{1}人の買い足し使用分 約{2}円": "Estimated cost of ingredients to buy and use: ¥{2} for {1} {1?person:people} × {0} {0?meal:meals}.",
   "献立の組み合わせは農林水産省の食事バランスガイドを参考にしています。": "Meal combinations draw on Japan’s Food Guide Spinning Top.",
   "食事バランスガイドを読む": "Read the food guide (Japanese)",
   "試算用の単価で、レシピに使う分だけを計算します。レジで支払う価格はお店や包装の量によって変わります。": "Estimates use reference prices for the amount in the recipe. Checkout prices vary by shop and package size.",
@@ -195,19 +195,19 @@ Object.assign(englishText, {
   "現在地は、本人が上のボタンを押したときだけ、距離の計算と地図の出発点に使います。この端末の中だけで使い、保存や送信はしません。駅を選べば現在地の利用をやめられます。": "Your location is used only when you press the button above, to measure distances and mark the starting point. It stays on this device and is not saved or sent. Choose a station to stop using it.",
   "1本指で地図を動かす": "Move the map with one finger",
   "条件に合う献立が見つかりませんでした。下の案から条件を変えて探し直せます。": "No meal matched. You can change a setting below and search again.",
-  "{0}食分の候補を表示しています。": "Showing {0} meals.",
+  "{0}食分の候補を表示しています。": "Showing {0} {0?meal:meals}.",
   "調理時間の目安 {0}分以内": "Cooking time up to {0} min",
   "1人1食 {0}円以内（{1}）": "Up to ¥{0} per person per meal ({1})",
   "条件に合う主菜の種類が日数より少ないため、同じ主菜を別の副菜や主食と組み合わせて繰り返しています。": "There are fewer main dishes than days for these settings, so some mains repeat with a different side or staple.",
-  "予算を{0}円にして探し直す（{1}食）": "Search again with a ¥{0} budget ({1} meals)",
-  "調理時間を{0}分以内にして探し直す（{1}食）": "Search again with up to {0} min ({1} meals)",
-  "加熱ありも含めて探し直す（{0}食）": "Include cooked dishes ({0} meals)",
-  "買い足しありも含めて探し直す（{0}食）": "Allow shopping for ingredients ({0} meals)",
+  "予算を{0}円にして探し直す（{1}食）": "Search again with a ¥{0} budget ({1} {1?meal:meals})",
+  "調理時間を{0}分以内にして探し直す（{1}食）": "Search again with up to {0} min ({1} {1?meal:meals})",
+  "加熱ありも含めて探し直す（{0}食）": "Include cooked dishes ({0} {0?meal:meals})",
+  "買い足しありも含めて探し直す（{0}食）": "Allow shopping for ingredients ({0} {0?meal:meals})",
   "使わない食材の指定を見直す": "Review the ingredients you avoid",
   "家にある食材を選んで、買い足す分だけで探す": "Choose what you have and budget only for what you buy",
   "使わない食材を見直してから「この条件で探す」を押してください。": "Review the ingredients you avoid, then press “Find meals”.",
   "家にある食材を選んでから「この条件で探す」を押してください。": "Choose the ingredients you have, then press “Find meals”.",
-  "{0}は{1}日分のうち{2}日分を表示しています。": "{0}: showing {2} of {1} days.",
+  "{0}は{1}日分のうち{2}日分を表示しています。": "{0}: showing {2} of {1} {1?day:days}.",
   "手持ちの食材だけで作る場合は、予算の対象を「買い足す食材だけ」にして、家にある食材を選んでください。": "To cook only with food you already have, set the budget to apply to “Only ingredients to buy” and choose what you have.",
   "次のどれかを選ぶと、候補が増えます。": "Any of these would add more meals.",
   "1人約{0}円": "About ¥{0} per person",
@@ -218,7 +218,7 @@ Object.assign(englishText, {
   "盛り付けの参考写真（{0}）です。この料理そのものや分量とは異なります。": "A reference photo of a serving style ({0}). It is not this exact dish or portion.",
   "家庭の定食": "Home-style set meal",
   "{0}月{1}日": "{0}/{1}",
-  "作った日: {0}（{1}回）": "Made on: {0} ({1} times)",
+  "作った日: {0}（{1}回）": "Made on: {0} ({1} {1?time:times})",
   "「作った」の記録はまだありません。": "No “I made this” records yet.",
   "工夫メモ（任意・80字まで）": "Tip or note (optional, up to 80 characters)",
   "今日作った · 取り消す": "Made today · Undo",
@@ -269,6 +269,52 @@ Object.assign(englishText, {
   "窓口の受付時間や対象は、2026年12月6日に市などの公式ページで確認した内容です。変更されることがあるので、行く前に電話か公式ページで確認してください。この画面は市や各窓口とは関係なく、利用を保証するものではありません。": "Hours and eligibility were checked on official city and government pages on December 6, 2026. They can change, so confirm by phone or on the official page before you go. This page is not affiliated with the city or these desks, and it does not guarantee that you can use a service."
 });
 
+Object.assign(englishText, {
+  "鶏もも肉": "Chicken thigh",
+  "鶏ささみ": "Chicken tenderloin",
+  "鶏ひき肉": "Ground chicken",
+  "豚ひき肉": "Ground pork",
+  "ちくわ": "Chikuwa (fish-paste tube)",
+  "油揚げ": "Fried tofu pouch (aburaage)",
+  "大豆水煮": "Cooked soybeans",
+  "乾燥わかめ": "Dried wakame seaweed",
+  "焼きのり": "Roasted nori",
+  "ニラ": "Garlic chives",
+  "白菜": "Napa cabbage",
+  "大根": "Daikon radish",
+  "なす": "Eggplant",
+  "ピーマン": "Green pepper",
+  "かぼちゃ": "Kabocha squash",
+  "じゃがいも": "Potato",
+  "さつまいも": "Sweet potato",
+  "えのき": "Enoki mushrooms",
+  "レタス": "Lettuce",
+  "スライスチーズ": "Sliced cheese",
+  "無糖ヨーグルト": "Plain unsweetened yogurt",
+  "オートミール": "Rolled oats",
+  "ゆでそば": "Cooked soba noodles",
+  "雑穀ご飯": "Cooked mixed-grain rice",
+  "カレー粉": "Curry powder",
+  "砂糖": "Sugar",
+  "みりん": "Mirin (sweet cooking rice wine)",
+  "市販のおにぎり": "Ready-made rice ball",
+  "汁物": "soup",
+  "サラダ": "salad"
+});
+
+Object.assign(englishText, {
+  "調理時間": "Cooking time",
+  "食材費の目安（1人）": "Est. ingredient cost per person",
+  "買い足し分（1人）": "To buy, per person",
+  "約{0}円": "About ¥{0}",
+  "主食・パン・麺": "Rice, bread and noodles",
+  "肉・魚・卵": "Meat, fish and eggs",
+  "豆腐・大豆・納豆": "Tofu, soybeans and natto",
+  "野菜・きのこ・いも・海藻": "Vegetables, mushrooms, potatoes and seaweed",
+  "乳製品": "Dairy",
+  "調味料・その他": "Seasonings and others"
+});
+
 const languageChoice = document.getElementById('language-choice');
 let siteLanguage = 'ja';
 try {
@@ -279,7 +325,10 @@ if (['ja', 'en'].includes(sharedLanguage)) siteLanguage = sharedLanguage;
 
 function t(text, ...values) {
   const translated = siteLanguage === 'en' && Object.hasOwn(englishText, text) ? englishText[text] : text;
-  return translated.replace(/\{(\d+)\}/g, (placeholder, index) => values[index] ?? placeholder);
+  // "{0?meal:meals}" picks the singular form when value 0 is exactly 1.
+  return translated
+    .replace(/\{(\d+)\?([^:{}]*):([^{}]*)\}/g, (_, index, one, many) => (Number(values[index]) === 1 ? one : many))
+    .replace(/\{(\d+)\}/g, (placeholder, index) => values[index] ?? placeholder);
 }
 
 const staticText = [];
@@ -477,7 +526,7 @@ Object.assign(englishText, {
   "小さじ": " tsp",
   "大さじ": " tbsp",
   "個": "",
-  "枚": " slices",
+  "枚": " {0?slice:slices}",
   "振り": " shakes"
 });
 
@@ -520,6 +569,57 @@ const englishDishes = {
   "natto-tofu": ["Natto over cold tofu", "Check that the tofu is labelled ready to eat, drain it and place it in a bowl. Mix natto with washed, chopped Japanese leek and soy sauce and spoon it on top."],
   "tofu-moyashi": ["Tofu and bean sprouts simmered in miso", "Dissolve miso in water in a pot. Add roughly broken tofu and rinsed bean sprouts. Cover and simmer until the sprouts are tender and the tofu is hot through."],
   "moyashi": ["Bean sprout namul", "Rinse the bean sprouts, microwave in a heatproof dish until wilted, drain, then toss with sesame oil, salt and white sesame seeds."],
+  "millet": ["Mixed-grain rice", "Serve cooked mixed-grain rice. Reheat chilled or frozen rice thoroughly."],
+  "oatmeal": ["Oatmeal porridge", "Put the oats, water and salt in a heatproof bowl and microwave as directed on the package. Stir and let it thicken."],
+  "soba": ["Soba noodles", "Heat as directed on the package. To serve cold, rinse after heating and drain well."],
+  "sweet-potato": ["Microwaved sweet potato", "Place the washed, cut sweet potato and water in a heatproof dish, cover loosely with plastic wrap and microwave until soft in the center."],
+  "cheese-toast": ["Cheese toast", "Top the bread with the cheese and toast until the cheese melts."],
+  "onigiri-ready": ["Ready-made rice ball", "Choose a rice ball that can be eaten as is, and follow the storage instructions and use-by date on the package."],
+  "chicken-teriyaki": ["Teriyaki chicken", "Slice the chicken thinly on the diagonal. Pan-fry both sides in oil until cooked through. Add soy sauce, mirin and sugar and coat the chicken."],
+  "sasami-sesame": ["Chicken tenderloin with sesame", "Place the tenderloins on a heatproof plate, cover loosely and microwave until no pink remains in the center. Cool, shred by hand and toss with sesame seeds, soy sauce and vinegar."],
+  "chicken-pepper": ["Chicken thigh and green pepper stir-fry", "Cut the chicken into bite-sized pieces and pan-fry in oil until cooked through. Add thinly sliced green pepper, stir-fry, and season with soy sauce and pepper."],
+  "torisoboro": ["Chicken soboro (seasoned ground chicken)", "Put the ground chicken, grated ginger, soy sauce, mirin and sugar in a pan. Break up and stir over heat until the meat changes color and the liquid is gone and it is cooked through."],
+  "tsukune-tofu": ["Chicken and tofu patties", "Mix drained tofu, ground chicken and chopped leek and shape into oval patties. Pan-fry both sides in oil, cover and cook until cooked through. Coat with soy sauce."],
+  "pork-ginger": ["Ginger pork", "Spread the pork in an oiled pan and cook until cooked through. Add grated ginger, soy sauce and mirin and coat the meat."],
+  "pork-potato": ["Simmered pork and potatoes", "Simmer the cut potato and onion in water until tender. Add the pork, soy sauce, mirin and sugar and cook until the pork is cooked through and the flavors soak in."],
+  "pork-daikon": ["Simmered pork and daikon", "Simmer thinly sliced daikon in water until tender. Add the pork, ginger, soy sauce and mirin and cook until the pork is cooked through."],
+  "pork-eggplant": ["Pork and eggplant stir-fried in miso", "Cut the eggplant into chunks, soak in water and drain. Stir-fry with the pork in oil until the pork is cooked through and the eggplant is soft. Coat with miso, mirin and sugar."],
+  "hakusai-pork": ["Layered steamed pork and napa cabbage", "Layer napa cabbage and pork in a pan, add water, cover and steam. When the pork is cooked through and the cabbage is soft, add vinegar and soy sauce."],
+  "pork-cabbage-curry": ["Curry-flavored pork and cabbage", "Stir-fry the pork in oil until cooked through. Add chopped cabbage, curry powder and salt and stir-fry until wilted."],
+  "hamburg-tofu": ["Tofu hamburger steak", "Mix drained tofu, ground pork, minced onion, salt and pepper and shape into oval patties. Pan-fry both sides in oil, cover and cook until cooked through. Pour soy sauce over."],
+  "salmon-foil": ["Salmon and onion in foil", "Place sliced onion and salmon on foil, add soy sauce and wrap. Put it in a pan with water, cover and steam until the salmon is cooked through. Add vinegar to taste."],
+  "mackerel-miso": ["Canned mackerel with leek and miso", "Simmer diagonally sliced leek and ginger in water. When the leek is tender, dissolve the miso, add the mackerel and heat through."],
+  "tuna-cabbage": ["Steamed tuna and cabbage", "Cover and steam chopped cabbage with water until wilted. Add drained tuna and soy sauce and mix."],
+  "cod-tomato": ["Steamed cod and tomato", "Sauté thinly sliced onion in oil, then add diced tomato and cod. Sprinkle with salt, cover and steam until the cod is cooked through."],
+  "chikuwa-moyashi": ["Chikuwa and bean sprout stir-fry", "Slice the chikuwa on the diagonal. Quickly stir-fry it with rinsed, drained bean sprouts in oil, and season with soy sauce and pepper."],
+  "nira-tama": ["Garlic chives and eggs", "Wash and cut the garlic chives. Sauté in oil until wilted, pour in beaten egg and cook until set. Season with soy sauce."],
+  "tamago-yaki": ["Japanese rolled omelet", "Mix the eggs with sugar and salt. Pour into an oiled pan in several batches, rolling as it sets, until cooked through."],
+  "egg-cabbage": ["Cabbage and egg stir-fry", "Stir-fry shredded cabbage in oil until wilted. Pour in beaten egg and cook until set. Season with salt and pepper."],
+  "kakitama-tofu": ["Tofu and egg-drop soup", "Bring water to a boil, add cubed tofu and chopped leek and heat through. Season with soy sauce and salt, then pour in beaten egg in a thin stream and cook until set."],
+  "natto-omelet": ["Natto omelet", "Mix natto, washed and chopped leek and soy sauce into beaten eggs. Fry both sides in oil until the egg is cooked through."],
+  "age-moyashi": ["Thick fried tofu and bean sprout stir-fry", "Cut the thick fried tofu into pieces and pan-fry until browned. Add rinsed, drained bean sprouts, stir-fry quickly, and season with soy sauce and pepper."],
+  "abura-komatsuna": ["Fried tofu and komatsuna simmered in broth", "Slice the fried tofu and cut the komatsuna short. Simmer the tofu in water, then add the komatsuna stems first. Season with soy sauce and mirin when cooked."],
+  "soy-curry": ["Curry-flavored soybeans", "Sauté minced onion in oil until soft. Add drained soybeans and curry powder, stir-fry, and season with salt."],
+  "tofu-steak": ["Tofu steak with leek and ginger", "Drain the tofu and pan-fry both sides in oil until golden. Mix chopped leek, grated ginger and soy sauce and pour over."],
+  "mince-tofu": ["Tofu and ground pork simmered in miso", "Stir-fry chopped leek and ground pork in oil until cooked through. Add water, miso and sugar, then add broken tofu and simmer until hot."],
+  "tofu-tomato": ["Tofu and tomato salad", "Check that the tofu is ready to eat, drain it and cut it. Serve with diced tomato and drizzle with sesame oil and soy sauce."],
+  "tofu-wakame": ["Tofu and wakame with vinegar dressing", "Soak the dried wakame in water and squeeze it out. Check that the tofu is ready to eat, drain and cut it. Serve with the wakame, vinegar, soy sauce and sesame seeds."],
+  "tuna-tomato": ["Tuna and tomato salad", "Combine diced tomato with drained tuna. Add vinegar and oil and mix lightly."],
+  "miso-wakame": ["Wakame and onion miso soup", "Simmer thinly sliced onion in water until tender. Add the dried wakame and heat through, then lower the heat and dissolve the miso."],
+  "miso-cabbage": ["Cabbage and onion miso soup", "Simmer chopped cabbage and onion in water until tender. Lower the heat and dissolve the miso."],
+  "miso-daikon": ["Daikon and fried tofu miso soup", "Simmer thinly sliced daikon and shredded fried tofu in water until tender. Lower the heat and dissolve the miso."],
+  "miso-enoki": ["Enoki and leek miso soup", "Simmer short-cut enoki and sliced leek in water. When cooked, lower the heat and dissolve the miso."],
+  "potato": ["Microwave-steamed potato and carrot", "Put the washed, cut potato and carrot in a heatproof dish, cover loosely and microwave until a skewer goes in easily. Toss with sesame oil and salt while hot."],
+  "pumpkin": ["Microwave-simmered kabocha", "Remove the seeds and cut the kabocha into bite-sized pieces. Put it in a heatproof dish with the seasonings and water, cover loosely and microwave until soft."],
+  "eggplant": ["Microwave-steamed eggplant", "Cut the eggplant lengthwise, soak in water and drain. Cover loosely and microwave until soft. Add soy sauce, vinegar and sesame oil."],
+  "pepper": ["Green pepper with sesame", "Put thinly sliced green pepper in a heatproof dish, cover loosely and microwave until wilted. Drain and toss with sesame seeds and soy sauce."],
+  "daikon-salad": ["Daikon salad with vinegar", "Wash and shred the daikon, sprinkle with salt and rub lightly. Squeeze out the water and toss with vinegar and sesame oil."],
+  "lettuce": ["Lettuce and tomato salad", "Wash and drain the lettuce and tear it. Serve with diced tomato and add vinegar and oil."],
+  "hakusai": ["Microwaved napa cabbage with sesame", "Cut the napa cabbage, cover loosely and microwave until wilted. Squeeze out the water and toss with soy sauce and sesame seeds."],
+  "wakame-cucumber": ["Wakame and cucumber with vinegar", "Soak the dried wakame in water and squeeze it out. Salt thinly sliced cucumber and squeeze lightly, then toss with the wakame and vinegar."],
+  "tomato-yogurt": ["Tomato yogurt salad", "Dice the tomato and place it in a dish. Mix salt and pepper into the yogurt and spoon it over."],
+  "cabbage-nori": ["Cabbage with nori", "Shred the cabbage and microwave in a heatproof dish until wilted. Drain and toss with torn nori, sesame oil and salt."],
+  "carrot-marinade": ["Carrot marinade", "Microwave thin strips of carrot in a heatproof dish until tender. Toss with vinegar, oil and salt."],
 };
 
 function dishCopy(dish, index) {

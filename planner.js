@@ -16,7 +16,7 @@ function estimateCost(items, prices) {
 }
 
 function mealCost(meal, prices, stock = emptyStock) {
-  return estimateCost(groceries([meal], 1, stock), prices);
+  return estimateCost(groceryItems([meal], 1, stock), prices);
 }
 
 // One place decides every total shown on screen and in print: all ingredients used, and
@@ -40,7 +40,7 @@ function sideVegetableGrams(meal) {
 
 const emptyStock = new Set();
 
-function groceries(meals, people, stock = emptyStock) {
+function groceryItems(meals, people, stock = emptyStock) {
   const list = new Map();
   for (const meal of meals) {
     for (const role of mealRoles) {
@@ -52,15 +52,29 @@ function groceries(meals, people, stock = emptyStock) {
       }
     }
   }
-  return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  return [...list.values()];
+}
+
+// The shopping list is sorted for reading; cost and variety checks use the cheaper unsorted list.
+function groceries(meals, people, stock = emptyStock) {
+  return groceryItems(meals, people, stock).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+}
+
+// Keeps odd combinations out: two soups in one meal, or a yogurt side next to rice and fish.
+function pairsWell(staple, main, side) {
+  if (soupDishes.has(main.id) && soupDishes.has(side.id)) return false;
+  if (side.id === 'tomato-yogurt') return westernStaples.has(staple.id);
+  if (staple.id === 'oatmeal' && soupDishes.has(side.id)) return false;
+  return true;
 }
 
 function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'dinner' }) {
   const choices = Object.fromEntries(mealRoles.map((role) => [role, recipes[role].filter((dish) =>
     (!noHeat || noHeatRecipes.has(dish.id)) &&
-    (noHeat || dish.id !== 'bread-ready') &&
+    (noHeat || !readyToEatStaples.has(dish.id)) &&
     (period !== 'dinner' || !daytimeOnlyRecipes.has(dish.id)) &&
-    (period !== 'breakfast' || dish.id !== 'udon') &&
+    (period !== 'breakfast' || !noBreakfastRecipes.has(dish.id)) &&
+    (period === 'breakfast' || !breakfastOnlyRecipes.has(dish.id)) &&
     (role !== 'main' || period === 'dinner' || (period === 'breakfast' ? breakfastMains : lunchMains).has(dish.id)) &&
     dish.ingredients.every(([name]) => !excluded.has(name) && (!noShopping || stock.has(name))),
   )]));
@@ -69,14 +83,14 @@ function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'd
     for (const main of choices.main) {
       for (const side of choices.side) {
         const minutes = staple.minutes + main.minutes + side.minutes;
-        if (minutes > limit) continue;
+        if (minutes > limit || !pairsWell(staple, main, side)) continue;
         const mainIngredients = new Set(main.ingredients.map(([name]) => name));
         const repeatsVegetable = side.ingredients.some(([name]) =>
           mainIngredients.has(name) && !pantryStaples.includes(name),
         );
         if (repeatsVegetable) continue;
         const meal = { staple, main, side, minutes };
-        meal.missing = new Set(groceries([meal], 1, stock).map(({ name }) => name)).size;
+        meal.missing = new Set(groceryItems([meal], 1, stock).map(({ name }) => name)).size;
         candidates.push(meal);
       }
     }
@@ -180,11 +194,26 @@ function relaxSuggestions(filters, prices, period) {
     const reach = (ceiling) => selectMeals(priced.filter(({ cost }) => cost <= ceiling).map(({ meal }) => meal), count, [], false).length;
     const costs = [...new Set(priced.map(({ cost }) => cost).filter((cost) => cost > budget))].sort((a, b) => a - b);
     const target = Math.min(count, reach(Infinity));
-    const value = costs.find((cost) => reach(cost) >= Math.max(target, current + 1)) ?? costs.find((cost) => reach(cost) > current);
+    // How many meals a ceiling reaches only grows as the ceiling rises, so bisect for the lowest one.
+    const lowestReaching = (needed) => {
+      let low = 0;
+      let high = costs.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (reach(costs[middle]) >= needed) high = middle;
+        else low = middle + 1;
+      }
+      return costs[low];
+    };
+    const value = lowestReaching(Math.max(target, current + 1)) ?? lowestReaching(current + 1);
     if (value !== undefined) suggestions.push({ type: 'budget', value, meals: reach(value) });
   }
   const longer = timeOptions.filter((minutes) => minutes > limit);
-  const reachedAt = (minutes) => reachableMeals(filters, prices, period, { limit: minutes });
+  const reached = new Map();
+  const reachedAt = (minutes) => {
+    if (!reached.has(minutes)) reached.set(minutes, reachableMeals(filters, prices, period, { limit: minutes }));
+    return reached.get(minutes);
+  };
   const bestTime = Math.max(0, ...longer.map(reachedAt));
   const minutes = longer.find((option) => reachedAt(option) >= Math.min(count, bestTime) && reachedAt(option) > current);
   if (minutes !== undefined) suggestions.push({ type: 'time', value: minutes, meals: reachedAt(minutes) });
@@ -203,5 +232,6 @@ function relaxSuggestions(filters, prices, period) {
 }
 
 function formatQuantity(quantity, unit) {
-  return `${Math.round(quantity * 100) / 100}${t(unit)}`;
+  const amount = Math.round(quantity * 100) / 100;
+  return `${amount}${t(unit, amount)}`;
 }

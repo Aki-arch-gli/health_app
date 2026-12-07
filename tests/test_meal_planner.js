@@ -269,3 +269,57 @@ test('foreign-resident support lists the Tokyo multilingual line and only offers
   assert.ok(titles('tokyo').some((title) => title.includes('TMC Navi')));
   assert.ok(!titles('other').some((title) => title.includes('TMC Navi')));
 });
+
+test('the catalog is broad: many staples, mains and sides, each with a price and an English text', () => {
+  const counts = JSON.parse(evaluate('JSON.stringify(Object.fromEntries(Object.entries(recipes).map(([role, list]) => [role, list.length])))'));
+  assert.ok(counts.staple >= 12 && counts.main >= 50 && counts.side >= 26, JSON.stringify(counts));
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  const ids = JSON.parse(evaluate('JSON.stringify(Object.values(recipes).flat().map((dish) => dish.id))'));
+  assert.equal(new Set(ids).size, ids.length, 'dish ids are unique');
+  const names = JSON.parse(evaluate('JSON.stringify([...new Set(Object.values(recipes).flat().flatMap((dish) => dish.ingredients.map(([name]) => name)))])'));
+  const lacking = names.filter((name) => !english.includes(JSON.stringify(name) + ':'));
+  assert.deepEqual(lacking, [], 'ingredients without an English name');
+  const withoutEnglishDish = ids.filter((id) => !english.includes(JSON.stringify(id) + ': ['));
+  assert.deepEqual(withoutEnglishDish, [], 'dishes without an English title and method');
+  const withoutPrice = evaluate(`Object.values(recipes).flat().flatMap((dish) => dish.ingredients.filter(([name, , unit]) => !Number.isFinite(prices[name]?.[unit])).map(([name]) => dish.id + ':' + name)).join(',')`);
+  assert.equal(withoutPrice, '');
+});
+
+test('raw meat, poultry and fish dishes always say to cook them through', () => {
+  const unsafe = evaluate(`
+    Object.values(recipes).flat()
+      .filter((dish) => dish.ingredients.some(([name]) => /鶏|豚|ひき肉|生鮭|生たら/.test(name)) && !/加熱済み/.test(dish.ingredients.map(([name]) => name).join()))
+      .filter((dish) => !/中心|火が通|火を通/.test(dish.method))
+      .map((dish) => dish.id).join(',')
+  `);
+  assert.equal(unsafe, '');
+});
+
+test('meals never pair two soups, a yogurt side with rice, or breakfast-only dishes outside breakfast', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = {limit:40, stock:new Set(), excluded:new Set()};
+      const dinner = candidatesFor({...base, period:'dinner'});
+      const lunch = candidatesFor({...base, period:'lunch'});
+      const breakfast = candidatesFor({...base, period:'breakfast'});
+      const all = [...dinner, ...lunch, ...breakfast, ...candidatesFor({...base, noHeat:true})];
+      const twoSoups = all.some((meal) => soupDishes.has(meal.main.id) && soupDishes.has(meal.side.id));
+      const yogurtWithRice = all.some((meal) => meal.side.id === 'tomato-yogurt' && !westernStaples.has(meal.staple.id));
+      const earlyOnly = [...dinner, ...lunch].some((meal) => breakfastOnlyRecipes.has(meal.staple.id) || breakfastOnlyRecipes.has(meal.side.id));
+      const noodleBreakfast = breakfast.some((meal) => noBreakfastRecipes.has(meal.staple.id));
+      const dinnerDaytime = dinner.some((meal) => ['staple', 'main', 'side'].some((role) => daytimeOnlyRecipes.has(meal[role].id)));
+      return !twoSoups && !yogurtWithRice && !earlyOnly && !noodleBreakfast && !dinnerDaytime && breakfast.length > 0;
+    })()
+  `), true);
+});
+
+test('a full week of dinners and of three daily meals uses a different main every day', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = {period:'day', count:7, limit:20, stock:new Set(['水']), excluded:new Set(), budget:null, budgetBasis:'all', preferFewer:false, noShopping:false, noHeat:false};
+      const groups = planMealPeriods(filters, prices, []);
+      return groups.every((group) => group.meals.length === 7 && repeatedMainCount(group.meals) === 0);
+    })()
+  `), true);
+});
+

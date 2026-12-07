@@ -35,6 +35,34 @@ const mainPhotos = {
   'tuna-cucumber': ['fish_simmered.jpg', '魚料理'],
   'natto-scallion': ['default.jpg', '家庭の定食'],
   chickpeas: ['pot_dish.jpg', '煮込み料理'],
+  'chicken-teriyaki': ['chicken_dish.jpg', '鶏肉料理'],
+  'sasami-sesame': ['chicken_dish.jpg', '鶏肉料理'],
+  'chicken-pepper': ['chicken_dish.jpg', '鶏肉料理'],
+  torisoboro: ['chicken_dish.jpg', '鶏肉料理'],
+  'tsukune-tofu': ['chicken_dish.jpg', '鶏肉料理'],
+  'pork-ginger': ['pork_dish.jpg', '豚肉料理'],
+  'pork-potato': ['pot_dish.jpg', '煮込み料理'],
+  'pork-daikon': ['pot_dish.jpg', '煮込み料理'],
+  'pork-eggplant': ['pork_dish.jpg', '豚肉料理'],
+  'hakusai-pork': ['pork_dish.jpg', '豚肉料理'],
+  'pork-cabbage-curry': ['pork_dish.jpg', '豚肉料理'],
+  'hamburg-tofu': ['pork_dish.jpg', '豚肉料理'],
+  'salmon-foil': ['fish_grilled.jpg', '焼き魚'],
+  'mackerel-miso': ['fish_simmered.jpg', '魚の煮物'],
+  'tuna-cabbage': ['fish_simmered.jpg', '魚料理'],
+  'cod-tomato': ['fish_simmered.jpg', '魚料理'],
+  'tuna-tomato': ['salad_vegetable.jpg', 'サラダ'],
+  'chikuwa-moyashi': ['default.jpg', '家庭の定食'],
+  'nira-tama': ['default.jpg', '家庭の定食'],
+  'tamago-yaki': ['default.jpg', '家庭の定食'],
+  'egg-cabbage': ['default.jpg', '家庭の定食'],
+  'natto-omelet': ['default.jpg', '家庭の定食'],
+  'kakitama-tofu': ['soup_miso.jpg', '汁物'],
+  'abura-komatsuna': ['pot_dish.jpg', '煮込み料理'],
+  'soy-curry': ['pot_dish.jpg', '煮込み料理'],
+  'mince-tofu': ['pot_dish.jpg', '煮込み料理'],
+  'tofu-tomato': ['salad_vegetable.jpg', 'サラダ'],
+  'tofu-wakame': ['salad_vegetable.jpg', 'サラダ'],
 };
 
 function element(tag, className, content) {
@@ -81,10 +109,40 @@ function panelLink(id, text, topic, className = 'quiet-link') {
   return anchor;
 }
 
+// Foods are listed under a few headings so a long catalog stays easy to scan.
+const foodGroupTitles = ['主食・パン・麺', '肉・魚・卵', '豆腐・大豆・納豆', '野菜・きのこ・いも・海藻', '乳製品', '調味料・その他'];
+const foodGroupMembers = {
+  '主食・パン・麺': ['ご飯', 'もち麦ご飯', '玄米ご飯', '雑穀ご飯', '全粒粉パン', '冷凍うどん', 'ゆでそば', 'オートミール', '市販のおにぎり'],
+  '肉・魚・卵': ['生鮭', '生たら', 'さば水煮缶', 'ツナ水煮缶', 'ちくわ', '鶏むね肉', '鶏もも肉', '鶏ささみ', '鶏ひき肉', '豚こま肉', '豚ひき肉', '加熱済み蒸し鶏', '卵'],
+  '豆腐・大豆・納豆': ['木綿豆腐', '厚揚げ', '油揚げ', '納豆', 'ひよこ豆水煮', '大豆水煮'],
+  '野菜・きのこ・いも・海藻': ['じゃがいも', 'さつまいも', '長ねぎ', 'しょうが', '乾燥わかめ', '焼きのり'],
+  '乳製品': ['スライスチーズ', '無糖ヨーグルト'],
+};
+function foodGroupOf(food) {
+  if (vegetableIngredients.has(food)) return '野菜・きのこ・いも・海藻';
+  return foodGroupTitles.find((title) => foodGroupMembers[title]?.includes(food)) ?? '調味料・その他';
+}
+
+function foodGroupList(name, foods) {
+  return foodGroupTitles.flatMap((title) => {
+    const members = foods.filter((food) => foodGroupOf(food) === title);
+    if (!members.length) return [];
+    const group = element('div', 'food-group');
+    const grid = element('div', 'option-grid');
+    grid.append(...members.map((food) => checkbox(name, food, t(food))));
+    group.append(element('p', 'food-group-title', t(title)), grid);
+    group.dataset.title = title;
+    return [group];
+  });
+}
+
 function filterFoodOptions() {
   const query = byId('food-search').value.trim().normalize('NFKC').toLowerCase();
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
     input.closest('label').hidden = !input.checked && ![input.value, t(input.value)].some((name) => name.normalize('NFKC').toLowerCase().includes(query));
+  }
+  for (const group of mealForm.querySelectorAll('.food-group')) {
+    group.hidden = [...group.querySelectorAll('label')].every((label) => label.hidden);
   }
 }
 
@@ -296,7 +354,7 @@ function dishInstructions(dish, people) {
   return block;
 }
 
-function mealCard(meal, people, title, { stock, showExtra = false } = {}) {
+function mealCard(meal, people, title, { stock, showExtra = false, withPhoto = true } = {}) {
   const card = element('article', 'panel menu-card');
   const [file, subject] = mainPhotos[meal.main.id] ?? ['tofu_dish.jpg', '豆腐料理'];
   const figure = element('figure', 'meal-photo');
@@ -308,14 +366,20 @@ function mealCard(meal, people, title, { stock, showExtra = false } = {}) {
   figure.append(photo, element('figcaption', 'muted small', t('盛り付けの参考写真（{0}）です。この料理そのものや分量とは異なります。', t(subject))));
   const cost = mealCost(meal, ingredientPrices);
   const extra = stock ? mealCost(meal, ingredientPrices, stock) : null;
-  const summary = [t('{0}人分', people), t('約{0}分', meal.minutes)];
-  if (cost !== null) summary.push(t('食材費の目安 1人約{0}円', cost));
-  if (extra !== null && (showExtra || extra !== cost)) summary.push(t('買い足し分 1人約{0}円', extra));
+  const facts = element('dl', 'facts');
+  const addFact = (label, value, className = '') => {
+    const box = element('div', className);
+    box.append(element('dt', '', label), element('dd', '', value));
+    facts.append(box);
+  };
+  addFact(t('調理時間'), t('約{0}分', meal.minutes));
+  if (cost !== null) addFact(t('食材費の目安（1人）'), t('約{0}円', cost));
+  if (extra !== null && (showExtra || extra !== cost)) addFact(t('買い足し分（1人）'), t('約{0}円', extra), 'fact-extra');
   card.append(
-    element('p', 'menu-kicker', title),
+    element('p', 'menu-kicker', `${title} · ${t('{0}人分', people)}`),
     element('h3', 'menu-title', dishCopy(meal.main, 0)),
-    element('p', 'menu-meta muted', summary.join(' · ')),
-    figure,
+    facts,
+    ...(withPhoto ? [figure] : []),
     dishList(meal),
   );
   const sideWeight = sideVegetableGrams(meal);
@@ -619,7 +683,8 @@ function savedItems() {
 function savedCard({ item, meal }) {
   const { key, people } = item;
   const id = key + '|' + people;
-  const card = mealCard(meal, people, t('保存した献立'));
+  // The saved list leaves out the reference photo so many saved meals stay quick to scan.
+  const card = mealCard(meal, people, t('保存した献立'), { withPhoto: false });
   const today = todayString();
   const cookedToday = item.cooked.includes(today);
   const log = element('div', 'cook-log');
@@ -848,8 +913,8 @@ async function assistMemo() {
 }
 
 // --------------------------------------------------------------------- set-up
-byId('stock-list').append(...allFoods.filter((food) => !pantryStaples.includes(food)).map((food) => checkbox('stock', food, t(food))));
-byId('exclude-list').append(...allFoods.map((food) => checkbox('exclude', food, t(food))));
+byId('stock-list').append(...foodGroupList('stock', allFoods.filter((food) => !pantryStaples.includes(food))));
+byId('exclude-list').append(...foodGroupList('exclude', allFoods));
 byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
 byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(t(topic.label), key)));
 byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
@@ -920,6 +985,7 @@ document.addEventListener('kurashi-language-change', () => {
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
     input.nextElementSibling.textContent = t(input.value);
   }
+  for (const title of mealForm.querySelectorAll('.food-group-title')) title.textContent = t(title.parentElement.dataset.title);
   byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
   for (const option of consultForm.elements.topic.options) option.textContent = t(topics[option.value].label);
   for (const option of byId('town').options) option.textContent = t(option.value || '選ばずに探す');
