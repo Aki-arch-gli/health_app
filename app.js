@@ -291,14 +291,15 @@ function dishList(meal) {
     line.dataset.role = role;
     const description = element('dd');
     const photo = element('img', 'dish-image');
-    photo.alt = t('{0}の参考写真', title);
+    photo.alt = t('{0}の盛り付け例（AI生成の画像）', title);
     photo.loading = 'lazy';
     photo.decoding = 'async';
     photo.width = 768;
     photo.height = 512;
     photo.src = 'assets/dishes/' + dish.id + '.jpg';
     photo.addEventListener('error', () => photo.remove(), { once: true });
-    description.append(element('span', 'dish-name', title), photo);
+    // The photo comes first so the three pictures line up even when a dish name wraps to two lines.
+    description.append(photo, element('span', 'dish-name', title));
     line.append(element('dt', '', t(mealLabels[role])), description);
     list.append(line);
   }

@@ -379,7 +379,7 @@ Object.assign(englishText, {
   "家庭の献立": "Home cooking",
   "煮込み料理": "Stew",
   "豆腐料理": "Tofu dish",
-  "{0}の参考写真": "Reference photo: {0}",
+  "{0}の盛り付け例（AI生成の画像）": "Example serving of {0} (AI-generated image)",
   "{0}人分": "Serves {0}",
   "約{0}分": "About {0} min",
   "食材費の目安 1人約{0}円": "Est. ¥{0} per person",
