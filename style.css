@@ -121,53 +121,20 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .dish-name { display: block; line-height: 1.45; padding-top: .35rem; }
 .dish-image { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; background: #f4efe5; }
 .photo-credit { margin-bottom: .75rem; }
-.dining-summary { margin: 0 0 .7rem; }
-.facts.dining-summary dd { white-space: normal; }
-.dining-summary .sub { display: block; margin-top: .1rem; font-size: .88rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
-.dining-prices { margin-bottom: .45rem; }
-.dining-card { border-top: 4px solid var(--green); }
-.dining-card h3 { font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
-.dining-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .15rem; }
-.tag { display: inline-flex; align-items: center; gap: .35em; padding: .1rem .7rem; border-radius: 999px; background: var(--leaf); color: var(--green); font-size: .92rem; font-weight: 700; line-height: 1.6; }
-.tag-highlight { background: var(--rust); color: #fff; }
-.tag-veg { background: #e6f1d8; }
-.dining-where { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--muted); font-size: .96rem; }
-.dining-menu { display: grid; gap: .5rem; margin: .6rem 0 .7rem; padding: 0; list-style: none; }
-.dining-meal { padding: .6rem .8rem; border-radius: 12px; background: #f4f1e6; }
-.dining-meal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .75rem; }
-.dining-meal-title { min-width: 0; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
-.dining-price { font-size: 1.35rem; font-weight: 800; line-height: 1.4; white-space: nowrap; }
-.dining-meal-notes { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; margin-top: .15rem; }
-.dining-meal-notes .quiet-link { display: inline-flex; align-items: center; min-height: 44px; }
-.dining-card .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.dining-finder { margin-top: .8rem; }
-.dining-finder h3 { margin: 0 0 .4rem; font-size: 1.2rem; line-height: 1.45; }
-.dining-finder .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
-.dining-finder .quiet-link { display: inline-block; padding-block: .6rem; overflow-wrap: anywhere; }
-.dining-tips { margin-top: .8rem; }
+.dining-hub h3 { margin: 0 0 .4rem; font-size: 1.2rem; line-height: 1.45; }
+.dining-hub h4 { margin: .9rem 0 .2rem; font-size: 1rem; line-height: 1.5; color: var(--green); }
+.dining-hub > p { margin-bottom: .3rem; }
+.dining-links { margin: .3rem 0 0; padding: 0; list-style: none; }
+.dining-links > li { display: grid; grid-template-columns: minmax(0, 1fr); padding: .15rem 0 .5rem; border-top: 1px solid var(--line); }
+.dining-links .quiet-link { display: flex; overflow-wrap: anywhere; }
+.dining-links .muted { line-height: 1.5; }
+.dining-links + .muted { margin-top: .6rem; }
+.dining-links > .dining-link-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .9rem; padding-block: .5rem; }
+.dining-link-title { display: grid; min-width: 0; }
+.dining-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .9rem; }
 .dining-tips summary { font-weight: 700; }
 .dining-tips ul { margin: .6rem 0; padding-left: 1.25rem; }
 .dining-tips li { margin-bottom: .35rem; }
-.dining-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: 0; }
-.dining-map figcaption { font-weight: 750; }
-.dining-plot { position: relative; aspect-ratio: 1; max-width: 430px; width: 100%; margin-inline: auto; background: radial-gradient(circle, transparent 23%, #bacbb7 23.5%, transparent 24%, transparent 42%, #bacbb7 42.5%, transparent 43%), #eef3e9; border: 1px solid #a6b6a2; border-radius: 14px; }
-.dining-street { height: clamp(350px, 56vw, 480px); width: 100%; isolation: isolate; border: 1px solid #a6b6a2; border-radius: 14px; background: #eef3e9; }
-.dining-street .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
-.dining-street .leaflet-control-attribution { font-size: .72rem; }
-.street-pin-number { display: grid; place-items: center; width: 44px; height: 44px; color: white; background: var(--green); border: 2px solid white; border-radius: 52% 52% 52% 18%; box-shadow: 0 1px 4px #0005; font: 750 1rem system-ui, sans-serif; }
-.street-pin-number.shared { width: 56px; border-radius: 22px; background: var(--rust); font-size: .95rem; }
-.street-popup > .button { width: 100%; margin-bottom: .5rem; }
-.street-popup { font: 400 .9rem/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
-.street-popup p { margin: .25rem 0; }
-.street-popup .quiet-link { display: flex; min-height: 44px; }
-.street-popup-store + .street-popup-store { border-top: 1px solid var(--line); padding-top: .55rem; margin-top: .55rem; }
-.map-north { position: absolute; top: .4rem; left: .6rem; font-weight: 750; }
-.map-origin, .map-pin { position: absolute; transform: translate(-50%, -50%); }
-.map-origin { top: 50%; left: 50%; width: 60px; height: 60px; display: grid; place-items: center; border: 3px solid #255ca2; border-radius: 50%; pointer-events: none; }
-.map-origin::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #255ca2; }
-.map-pin { min-width: 44px; min-height: 44px; border: 2px solid white; border-radius: 50%; color: white; background: #28563e; font-weight: 750; }
-.map-pin:hover, .map-pin:focus-visible { z-index: 1; background: #173c29; }
-.map-selection a { display: flex; }
 .dish-list { margin: 0 0 .7rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
 .dish-line { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: .4rem; }
 .dish-line dt { font-size: .88rem; color: var(--muted); font-weight: 700; }
@@ -254,7 +221,6 @@ html[lang="en"] .dish-line { grid-template-columns: 4.2em minmax(0, 1fr); }
   .meal-layout, .consult-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .facts.dining-summary dd { text-align: right; }
   .facts { grid-template-columns: 1fr; gap: .35rem; }
   .facts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .75rem; padding: .5rem .8rem; }
   .facts dt { min-width: 0; overflow-wrap: anywhere; }

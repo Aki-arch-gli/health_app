@@ -145,7 +145,7 @@
             <ul class="help-links">
               <li><a href="#consult" data-support-topic="money">食費が足りないときの相談先を見る</a></li>
               <li><a href="#consult" data-support-topic="shopping">買い物に行けないときの相談先を見る</a></li>
-              <li><a href="#dining">予算内の外食を探す</a></li>
+              <li><a href="#dining">近くの外食を探す</a></li>
             </ul>
           </aside>
         </div>
@@ -171,7 +171,7 @@
       <div class="section-intro">
         <h2 id="other-heading">今日は自炊が難しい</h2>
         <div class="actions">
-          <a class="button secondary" href="#dining">予算内の外食を探す</a>
+          <a class="button secondary" href="#dining">近くの外食を探す</a>
           <a class="quiet-link" href="#consult" data-support-topic="money">食費や食材の用意を相談する</a>
         </div>
       </div>
@@ -180,71 +180,79 @@
     <details id="dining" class="section supplementary">
       <summary><h2 id="dining-heading">近くの外食を探す</h2></summary>
       <div class="section-intro">
-        <p>西東京市と近隣の登録店から、予算に合うメニュー例を探せます。</p>
+        <p>お店の名前や価格の一覧はこのアプリには載せず、Google マップと東京都などの公式情報へご案内します。メニュー・価格・営業時間は変わるため、出かける前にリンク先やお店で確認してください。</p>
         <p class="muted small" id="dining-coverage"></p>
       </div>
       <div class="meal-layout">
-        <form id="dining-form" class="panel controls">
-          <label>検索の出発点<select name="station" id="dining-station" disabled></select></label>
-          <div class="field-pair">
-            <label>範囲
-              <select name="radius"><option value="1">1km以内</option><option value="2" selected>2km以内</option><option value="3">3km以内</option><option value="5">5km以内</option></select>
-            </label>
-            <label>予算（税込・円）
-              <input type="number" name="ceiling" inputmode="numeric" min="1" step="1" placeholder="例 600">
-            </label>
-          </div>
-          <div class="chips budget-presets" id="dining-budget-presets" role="group" aria-label="予算の目安から選ぶ">
-            <button class="chip-button" type="button" data-ceiling="500" aria-pressed="false" disabled>500円</button>
-            <button class="chip-button" type="button" data-ceiling="700" aria-pressed="false" disabled>700円</button>
-            <button class="chip-button" type="button" data-ceiling="1000" aria-pressed="false" disabled>1000円</button>
-            <button class="chip-button" type="button" data-ceiling="" aria-pressed="true" disabled>指定しない</button>
-          </div>
-          <label>料理の種類<select name="category" id="dining-category"><option value="">指定なし</option></select></label>
-          <label>並べ方<select name="sort"><option value="distance">近い順</option><option value="price">安い順</option></select></label>
-          <label class="check"><input type="checkbox" name="vegetables"> 野菜料理付き・野菜を使ったメニュー</label>
-          <button class="button primary full" type="submit" disabled>この条件で外食を探す</button>
-          <button class="button secondary" id="dining-locate" type="button" disabled>現在地から探す</button>
-          <p class="muted small" id="dining-locate-note">現在地は、本人が上のボタンを押したときだけ、距離の計算と地図の出発点に使います。この端末の中だけで使い、保存や送信はしません。駅を選べば現在地の利用をやめられます。</p>
-        </form>
-        <div class="result">
-          <p id="dining-status" role="status">店舗情報を読み込んでいます。</p>
-          <div id="dining-results"></div>
-          <figure id="dining-map" class="panel dining-map" hidden>
-            <figcaption>外食候補の位置</figcaption>
-            <p class="muted small">道路地図を表示すると、表示する周辺の地図画像をOpenStreetMapから読み込みます。</p>
-            <div class="actions">
-              <button class="button secondary" id="street-map-button" type="button">道路地図を表示</button>
-              <button class="button secondary" id="street-map-reset" type="button" hidden>候補全体に戻る</button>
-              <button class="button secondary" id="street-map-drag" type="button" aria-pressed="false" hidden>1本指で地図を動かす</button>
+        <section class="panel controls" aria-labelledby="dining-search-heading">
+          <h3 id="dining-search-heading">Google マップで探す</h3>
+          <label>場所（駅名・町名）
+            <input type="text" id="dining-place" value="田無駅周辺" placeholder="例 田無駅周辺" autocomplete="off" maxlength="60">
+          </label>
+          <div class="chips" id="dining-places" role="group" aria-label="駅から選ぶ"></div>
+          <p class="muted small">場所を空にすると、Google マップが現在地や、表示中の地図の付近で探します。</p>
+          <fieldset class="chip-group" id="dining-concerns">
+            <legend>気をつけたいこと</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="concern" value="野菜たっぷり" checked><span>野菜を多く</span></label>
+              <label class="chip"><input type="radio" name="concern" value="栄養バランス"><span>栄養バランス</span></label>
+              <label class="chip"><input type="radio" name="concern" value="減塩"><span>塩分控えめ</span></label>
+              <label class="chip"><input type="radio" name="concern" value="安い"><span>安く済ませたい</span></label>
             </div>
-            <p id="street-map-status" role="status"></p>
-            <div id="dining-street" class="dining-street" role="region" aria-label="拡大・移動できる外食地図" hidden></div>
-            <p id="street-map-legend" class="muted small" hidden>地図は拡大・移動できます。スマホでは地図の上でも1本指でページを動かせます。地図を動かすには2本指を使うか、「1本指で地図を動かす」を押してください。ピンを押すと店名と予算に合うメニューが表示されます。</p>
-            <div id="dining-plot" class="dining-plot" role="group" aria-label="外食候補の位置"></div>
-            <p id="dining-plot-legend" class="muted small">北が上。青い印が出発点です。番号を押すと店舗情報が開き、「＋」は近くに複数の店舗がある印です。道路や経路はGoogle マップで確認できます。</p>
-          </figure>
+          </fieldset>
+          <label>料理の種類
+            <select id="dining-kind">
+              <option value="定食" selected>定食</option>
+              <option value="食堂 定食屋">食堂・定食屋</option>
+              <option value="丼">丼もの</option>
+              <option value="そば うどん">そば・うどん</option>
+              <option value="ラーメン 中華">ラーメン・中華</option>
+              <option value="洋食">洋食</option>
+              <option value="魚料理">魚料理</option>
+              <option value="和食">和食</option>
+              <option value="">指定なし</option>
+            </select>
+          </label>
+          <a id="dining-search" class="button primary full" href="https://www.google.com/maps/search/?api=1&amp;query=%E9%87%8E%E8%8F%9C%E3%81%9F%E3%81%A3%E3%81%B7%E3%82%8A+%E5%AE%9A%E9%A3%9F+%E7%94%B0%E7%84%A1%E9%A7%85%E5%91%A8%E8%BE%BA" target="_blank" rel="noopener noreferrer">Google マップで探す</a>
+          <p class="small" id="dining-query"></p>
+          <p class="muted small">Google マップを新しい画面で開きます。表示される価格・評価・写真はGoogleや利用者の投稿で、このアプリでは確認していません。「安い」「健康的」かどうかは、店先のメニューや価格を見て、ご自身で判断してください。</p>
+        </section>
+        <div class="result">
+          <section class="panel dining-hub" aria-labelledby="chains-heading">
+            <h3 id="chains-heading">チェーン店を探す</h3>
+            <p class="small">チェーン店も Google マップで探せます。メニューや価格は各社の公式サイトで確認できます。栄養成分やアレルギー表示は、公式サイトや店頭でご確認ください。</p>
+            <ul id="dining-chains" class="dining-links"></ul>
+          </section>
+          <section class="panel dining-hub" aria-labelledby="official-heading">
+            <h3 id="official-heading">公式の一覧・ガイド</h3>
+            <h4>東京都「からだ気くばりメニュー店」</h4>
+            <p class="small">野菜たっぷり・栄養バランス・減塩のうち1つ以上に取り組むお店を、東京都が保健所ごとの一覧で公開しています。</p>
+            <ul class="dining-links">
+              <li><a class="quiet-link" href="https://www.hokeniryo.metro.tokyo.lg.jp/shisetsu/jigyosyo/hokenjyo/tamakodaira/eiyo/karadakikubari/tomin" target="_blank" rel="noopener noreferrer">多摩小平保健所の一覧</a><span class="muted small">小平市・東村山市・清瀬市・東久留米市・西東京市</span></li>
+              <li><a class="quiet-link" href="https://www.hokeniryo.metro.tokyo.lg.jp/shisetsu/jigyosyo/hokenjyo/tamafuchu/eiyou/karadakikubari_menu" target="_blank" rel="noopener noreferrer">多摩府中保健所の一覧</a><span class="muted small">武蔵野市・三鷹市・府中市・調布市・小金井市・狛江市</span></li>
+              <li><a class="quiet-link" href="https://www.hokeniryo.metro.tokyo.lg.jp/shisetsu/jigyosyo/hokenjyo/tthc/eiyou/yasaimenu" target="_blank" rel="noopener noreferrer">多摩立川保健所の一覧</a><span class="muted small">立川市・昭島市・国分寺市・国立市・東大和市・武蔵村山市</span></li>
+              <li><a class="quiet-link" href="https://www.hokeniryo.metro.tokyo.lg.jp/shisetsu/jigyosyo/hokenjyo/minamitama/topics/yasai" target="_blank" rel="noopener noreferrer">南多摩保健所の案内ページ</a><span class="muted small">日野市・多摩市・稲城市（一覧はこのページから開きます）</span></li>
+            </ul>
+            <p class="muted small">ほかの地域は、各保健所のページか、次の「TOKYO WALKING MAP」で探せます。</p>
+            <h4>ほかの公式情報</h4>
+            <ul class="dining-links">
+              <li><a class="quiet-link" href="https://www.tokyo-walkingmap.metro.tokyo.lg.jp/area_guide" target="_blank" rel="noopener noreferrer">TOKYO WALKING MAP「コース周辺情報検索」</a><span class="muted small">東京都の「健康づくり協力店」（健康に配慮した食生活を支援するお店）を探せます。</span></li>
+              <li><a class="quiet-link" href="https://smartmeal.jp/cn4/pg2241.html" target="_blank" rel="noopener noreferrer">スマートミール「外食認証店舗」</a><span class="muted small">「健康な食事・食環境」認証制度で認証された、全国の外食のお店の一覧です。</span></li>
+              <li><a class="quiet-link" href="https://www.maff.go.jp/j/syokuiku/zissen_navi/balance/" target="_blank" rel="noopener noreferrer">農林水産省「食事バランスガイド」</a><span class="muted small">料理の組み合わせから、食事のバランスを見直す目安です。</span></li>
+              <li><a class="quiet-link" href="https://www.maff.go.jp/j/syokuiku/minna_navi/topics/topics5_04.html" target="_blank" rel="noopener noreferrer">農林水産省「食塩の取りすぎに注意」</a><span class="muted small">塩分を控えたい方のための情報です。</span></li>
+              <li><a class="quiet-link" href="https://kenko-station.metro.tokyo.lg.jp/" target="_blank" rel="noopener noreferrer">とうきょう健康ステーション</a><span class="muted small">東京都の健康づくり情報（食事・運動・睡眠など）のサイトです。</span></li>
+            </ul>
+            <p class="muted small">リンク先は日本語のページです。内容は、各機関の更新によって変わることがあります。</p>
+          </section>
           <details class="panel dining-tips">
             <summary>外食でも食事を整えるコツ</summary>
             <ul>
               <li>丼ものや麺類だけのときは、野菜のサイドや小鉢を一品足すと、主食・主菜・副菜に近づきます。</li>
-              <li>「野菜つき」の印は、公式メニューにある野菜を添えた組み合わせの例です。量は店や時間帯で変わります。</li>
               <li>ラーメンやうどんは、汁を全部飲まないようにすると、塩分を控えやすくなります。</li>
+              <li>メニューに栄養成分の表示があるお店では、エネルギーや食塩相当量を見比べて選べます。</li>
               <li>アレルギーや治療食（減塩・糖尿病・腎臓病など）が必要な方は、各店の公式サイトで原材料や栄養成分を確認し、主治医や管理栄養士に相談してください。</li>
             </ul>
-            <a class="quiet-link" href="https://www.maff.go.jp/j/balance_guide/">農林水産省「食事バランスガイド」</a>
           </details>
-          <section class="panel dining-finder" aria-labelledby="finder-heading">
-            <h3 id="finder-heading">個人経営のお店・地元のお店を探す</h3>
-            <p class="small">チェーン店ではない地元のお店は、このアプリには登録していません。次のボタンで、検索の出発点（選んだ駅や現在地）の近くをGoogle マップで検索できます。</p>
-            <div class="actions">
-              <a id="finder-healthy" class="button primary" href="https://www.google.com/maps/search/?api=1&amp;query=野菜+定食" target="_blank" rel="noopener noreferrer">野菜が多い定食を探す</a>
-              <a id="finder-cheap" class="button secondary" href="https://www.google.com/maps/search/?api=1&amp;query=安い+ランチ" target="_blank" rel="noopener noreferrer">安いランチ・定食を探す</a>
-              <a id="finder-local" class="button secondary" href="https://www.google.com/maps/search/?api=1&amp;query=食堂+定食屋" target="_blank" rel="noopener noreferrer">食堂・定食屋を探す</a>
-            </div>
-            <p class="muted small">Google マップを新しい画面で開きます。表示される価格・評価・写真はGoogleや利用者の投稿で、このアプリでは確認していません。「安い」「健康的」かどうかは、店先のメニューや価格を見て、ご自身で判断してください。</p>
-            <p class="small">野菜・栄養バランス・減塩に取り組む飲食店は、東京都が市ごとに一覧を公開しています。<br><a class="quiet-link" href="https://www.hokeniryo.metro.tokyo.lg.jp/shisetsu/jigyosyo/hokenjyo/tamakodaira/eiyo/karadakikubari/tomin" target="_blank" rel="noopener noreferrer">東京都「からだ気くばりメニュー店」（小平市・東村山市・清瀬市・東久留米市・西東京市）</a></p>
-          </section>
         </div>
       </div>
     </details>

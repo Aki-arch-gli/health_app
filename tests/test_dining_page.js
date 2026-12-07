@@ -5,65 +5,38 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const directory = JSON.parse(fs.readFileSync(path.join(root, 'data', 'dining_directory.json'), 'utf8'));
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const diningSource = fs.readFileSync(path.join(root, 'dining.js'), 'utf8');
+const diningHtml = indexHtml.slice(indexHtml.indexOf('<details id="dining"'), indexHtml.indexOf('<details id="consult"'));
 
-// A small stand-in for the page: just enough of the DOM for dining.js to build its cards, so the text can be checked.
+// A small stand-in for the page: just enough of the DOM for dining.js to build its links, so they can be checked.
 class FakeText {
   constructor(text) { this.textContent = String(text); }
 }
 class FakeNode {
   constructor(tag = 'div') {
-    Object.assign(this, { tag, children: [], className: '', dataset: {}, attrs: {}, listeners: {}, own: '', hidden: false, disabled: false, value: '', style: {} });
+    Object.assign(this, { tag, children: [], className: '', dataset: {}, attrs: {}, listeners: {}, own: '', value: '' });
   }
-  get options() { return this.children; }
   get textContent() { return this.own + this.children.map((child) => child.textContent).join(''); }
   set textContent(value) { this.children = []; this.own = String(value); }
   append(...items) { this.children.push(...items.map((item) => (typeof item === 'string' ? new FakeText(item) : item))); }
-  prepend(...items) { this.children.unshift(...items.map((item) => (typeof item === 'string' ? new FakeText(item) : item))); }
   replaceChildren(...items) { this.children = []; this.append(...items); }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name]; }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
-  querySelector() { return null; }
-  querySelectorAll() { return []; }
-  toggleAttribute() {}
-  remove() {}
-  focus() {}
-  withClass(name) {
-    const found = [];
-    const visit = (node) => {
-      if (node instanceof FakeNode) {
-        if (node.className.split(' ').includes(name)) found.push(node);
-        node.children.forEach(visit);
-      }
-    };
-    visit(this);
-    return found;
-  }
+  fire(type) { (this.listeners[type] ?? []).forEach((listener) => listener()); }
 }
 
-async function loadDiningPage(values = {}) {
+function loadDiningPage({ place = '田無駅周辺', concern = '野菜たっぷり', kind = '定食' } = {}) {
   const nodes = new Map();
   const byId = (id) => {
     if (!nodes.has(id)) nodes.set(id, new FakeNode());
     return nodes.get(id);
   };
-  const form = byId('dining-form');
-  const submit = new FakeNode('button');
-  form.querySelector = () => submit;
-  form.elements = {
-    ceiling: new FakeNode('input'),
-    radius: { options: ['1', '2', '3', '5'].map((value) => ({ value })) },
-    vegetables: { checked: false },
-    category: new FakeNode('select'),
-  };
-  const formValues = { station: '田無駅周辺', radius: '2', ceiling: '', category: '', sort: 'distance', ...values };
-  form.elements.ceiling.value = formValues.ceiling;
-  const chips = ['500', '700', '1000', ''].map((amount) => {
-    const chip = new FakeNode('button');
-    chip.dataset.ceiling = amount;
-    return chip;
-  });
+  byId('dining-place').value = place;
+  byId('dining-kind').value = kind;
+  const checked = { value: concern };
+  const documentListeners = {};
   const page = vm.createContext({
     console,
     byId,
@@ -75,85 +48,139 @@ async function loadDiningPage(values = {}) {
       if (content !== undefined) node.textContent = content;
       return node;
     },
-    link: (href, text, className = '') => {
-      const node = page.element('a', className, text);
-      node.href = href;
-      return node;
-    },
+    link: (href, text, className = '') => Object.assign(page.element('a', className, text), { href }),
     action: (text, listener, className) => {
       const node = page.element('button', className, text);
       node.addEventListener('click', listener);
       return node;
     },
     document: {
-      createTextNode: (text) => new FakeText(text),
-      querySelectorAll: () => chips,
-      addEventListener() {},
-    },
-    window: { matchMedia: () => ({ matches: false }) },
-    navigator: {},
-    Option: function (label, value = label) { return Object.assign(new FakeNode('option'), { own: label, value }); },
-    FormData: function () {
-      return {
-        get: (name) => formValues[name] ?? null,
-        has: (name) => name === 'vegetables' && Boolean(formValues.vegetables),
-      };
+      querySelector: (selector) => (selector === '#dining-concerns input:checked' ? checked : null),
+      addEventListener: (type, listener) => { (documentListeners[type] ??= []).push(listener); },
     },
     URLSearchParams,
-    fetch: async () => ({ ok: true, json: async () => directory }),
+    // The page keeps no restaurant data, so it must never ask for any.
+    fetch: () => { throw new Error('dining.js must not load restaurant data'); },
   });
-  byId('dining-station').value = formValues.station;
-  vm.runInContext(fs.readFileSync(path.join(root, 'dining.js'), 'utf8'), page, { filename: 'dining.js' });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  return { page, byId, chips, formValues, results: byId('dining-results') };
+  vm.runInContext(diningSource, page, { filename: 'dining.js' });
+  const change = (values) => {
+    if (values.place !== undefined) byId('dining-place').value = values.place;
+    if (values.concern !== undefined) checked.value = values.concern;
+    if (values.kind !== undefined) byId('dining-kind').value = values.kind;
+    byId('dining-place').fire('input');
+  };
+  return { page, byId, change, switchLanguage: () => documentListeners['kurashi-language-change'].forEach((listener) => listener()) };
 }
 
-test('the dining list shows a summary, a nearest and a cheapest mark, and walking minutes', async () => {
-  const { byId, results } = await loadDiningPage();
-  const cards = results.withClass('dining-card');
-  assert.ok(cards.length >= 2);
-  const summary = results.withClass('dining-summary')[0].textContent;
-  assert.ok(summary.includes('条件に合う店') && summary.includes('いちばん安い例') && summary.includes('いちばん近い店'));
-  assert.ok(summary.includes(cards.length + '店'));
-  const marks = (label) => results.withClass('tag-highlight').filter((tag) => tag.textContent === label).length;
-  assert.equal(marks('いちばん近い'), 1);
-  assert.equal(marks('いちばん安い'), 1);
-  for (const card of cards) {
-    assert.match(card.withClass('dining-where')[0].textContent, /徒歩約\d+分/);
-    assert.ok(card.withClass('dining-price').length >= 1);
+function mapsQuery(href) {
+  const url = new URL(href);
+  assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/search/');
+  assert.equal(url.searchParams.get('api'), '1');
+  return url.searchParams.get('query');
+}
+
+test('the main Google Maps search combines the concern, the cuisine and the place, in Japanese words', () => {
+  const { byId, change } = loadDiningPage();
+  assert.equal(mapsQuery(byId('dining-search').href), '野菜たっぷり 定食 田無駅周辺');
+  assert.match(byId('dining-query').textContent, /野菜たっぷり 定食 田無駅周辺$/);
+  change({ place: '武蔵境駅周辺', concern: '安い', kind: 'ラーメン 中華' });
+  assert.equal(mapsQuery(byId('dining-search').href), '安い ラーメン 中華 武蔵境駅周辺');
+  change({ place: '  花小金井   駅 ', concern: '減塩', kind: '' });
+  assert.equal(mapsQuery(byId('dining-search').href), '減塩 花小金井 駅');
+});
+
+test('an empty place leaves the area to Google Maps', () => {
+  const { byId, change } = loadDiningPage();
+  change({ place: '' });
+  assert.equal(mapsQuery(byId('dining-search').href), '野菜たっぷり 定食');
+  const near = byId('dining-places').children.at(-1);
+  assert.equal(near.dataset.place, '');
+  assert.equal(near.attrs['aria-pressed'], 'true');
+});
+
+test('the station buttons fill in the place box and show which one is chosen', () => {
+  const { byId } = loadDiningPage();
+  const chips = byId('dining-places').children;
+  assert.equal(chips.length, 8);
+  assert.equal(chips[0].textContent, '田無駅周辺');
+  assert.equal(chips[0].attrs['aria-pressed'], 'true');
+  assert.equal(chips[5].attrs['aria-pressed'], 'false');
+  chips[5].listeners.click[0]();
+  assert.equal(byId('dining-place').value, '武蔵境駅周辺');
+  assert.equal(mapsQuery(byId('dining-search').href), '野菜たっぷり 定食 武蔵境駅周辺');
+  assert.deepEqual(chips.map((chip) => chip.attrs['aria-pressed']), ['false', 'false', 'false', 'false', 'false', 'true', 'false', 'false']);
+});
+
+test('every chain links to a Google Maps search near the place and to its own official menu', () => {
+  const { byId, change } = loadDiningPage();
+  change({ place: '保谷駅周辺' });
+  const rows = byId('dining-chains').children;
+  assert.deepEqual(rows.map((row) => row.children[0].children[0].textContent), ['松屋', '吉野家', '大戸屋', '丸亀製麺', 'サイゼリヤ', '日高屋']);
+  for (const row of rows) {
+    const name = row.children[0].children[0].textContent;
+    const [map, menu] = row.children[1].children;
+    assert.equal(mapsQuery(map.href), name + ' 保谷駅周辺');
+    assert.equal(map.target, '_blank');
+    assert.equal(map.rel, 'noopener noreferrer');
+    assert.equal(map.attrs['aria-label'], name + 'を Google マップで探す');
+    assert.match(menu.href, /^https:\/\//);
+    assert.notEqual(new URL(menu.href).hostname, 'www.google.com');
+    assert.equal(menu.target, '_blank');
+    assert.equal(menu.rel, 'noopener noreferrer');
+    assert.equal(menu.attrs['aria-label'], name + 'の公式メニュー');
   }
-  assert.match(byId('dining-coverage').textContent, /20店舗（5チェーン）/);
+  change({ place: '' });
+  assert.equal(mapsQuery(byId('dining-chains').children[0].children[1].children[0].href), '松屋');
 });
 
-test('with a budget every listed price fits it, and the leftover is shown', async () => {
-  const { results } = await loadDiningPage({ ceiling: '400' });
-  const prices = results.withClass('dining-price').map((node) => Number(node.textContent.replace(/\D/g, '')));
-  assert.ok(prices.length > 0);
-  assert.ok(prices.every((price) => price <= 400));
-  assert.ok(results.withClass('dining-meal-notes').some((notes) => /予算まであと\d+円|予算ちょうど/.test(notes.textContent)));
+test('the page keeps no restaurant data: no prices, no shop list, no data file', () => {
+  const { byId } = loadDiningPage();
+  assert.ok(!/dining_directory/.test(diningSource + indexHtml));
+  assert.ok(!/\d[\d,]*円/.test(byId('dining-chains').textContent + diningHtml.replace(/<[^>]*>/g, '')));
 });
 
-test('a single result carries no nearest or cheapest mark, and walking time is never zero', async () => {
-  const { page, results } = await loadDiningPage({ station: '武蔵境駅周辺', category: 'うどん', radius: '1' });
-  assert.equal(results.withClass('dining-card').length, 1);
-  assert.equal(results.withClass('tag-highlight').length, 0);
-  assert.equal(vm.runInContext('walkingMinutes(0)', page), 1);
-  assert.equal(vm.runInContext('walkingMinutes(1)', page), 16);
-  assert.equal(vm.runInContext('distanceText(1.234)', page), '出発点から直線 約1.2km');
-  assert.equal(vm.runInContext('distanceText(0.45)', page), '出発点から直線 約450m');
+test('changing the language rebuilds the built-in text', () => {
+  const { byId, switchLanguage } = loadDiningPage();
+  const before = byId('dining-chains').children[0];
+  switchLanguage();
+  assert.notEqual(byId('dining-chains').children[0], before);
+  assert.equal(byId('dining-places').children.length, 8);
+  assert.match(byId('dining-coverage').textContent, /2026年12月7日/);
 });
 
-test('the Google Maps search buttons follow the chosen station and cuisine, in Japanese words', async () => {
-  const { byId } = await loadDiningPage({ category: 'うどん' });
-  const query = (id) => {
-    const url = new URL(byId(id).href);
-    assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/search/');
-    assert.equal(url.searchParams.get('api'), '1');
-    return url.searchParams.get('query');
-  };
-  assert.equal(query('finder-healthy'), '野菜たっぷり うどん 田無駅周辺');
-  assert.equal(query('finder-cheap'), '安い うどん 田無駅周辺');
-  assert.equal(query('finder-local'), '食堂 定食屋 田無駅周辺');
-  const plain = await loadDiningPage();
-  assert.equal(new URL(plain.byId('finder-cheap').href).searchParams.get('query'), '安い ランチ 定食 田無駅周辺');
+test('every link in the eat-out section opens in a new tab safely and points at an official or Google page', () => {
+  const anchors = [...diningHtml.matchAll(/<a\b[^>]*>/g)].map((match) => match[0]);
+  assert.ok(anchors.length >= 10);
+  const hosts = new Set();
+  for (const anchor of anchors) {
+    const href = /href="([^"]*)"/.exec(anchor)[1].replaceAll('&amp;', '&');
+    assert.match(href, /^https:\/\//, anchor);
+    assert.match(anchor, /target="_blank"/, anchor);
+    assert.match(anchor, /rel="noopener noreferrer"/, anchor);
+    hosts.add(new URL(href).hostname);
+  }
+  for (const host of ['www.google.com', 'www.hokeniryo.metro.tokyo.lg.jp', 'www.tokyo-walkingmap.metro.tokyo.lg.jp', 'smartmeal.jp', 'www.maff.go.jp', 'kenko-station.metro.tokyo.lg.jp']) {
+    assert.ok(hosts.has(host), host);
+  }
+  // The four health-center lists named on the page are all linked.
+  for (const slug of ['tamakodaira', 'tamafuchu', 'tthc', 'minamitama']) {
+    assert.ok(diningHtml.includes('/hokenjyo/' + slug + '/'), slug);
+  }
+});
+
+test('every fixed text and label in the eat-out section has an English text defined before the page reads its text', () => {
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  const staticEnd = english.indexOf('const languageChoice');
+  const texts = diningHtml.replace(/<[^>]*>/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean);
+  const attributes = [...diningHtml.matchAll(/(?:placeholder|aria-label)="([^"]*)"/g)].map((match) => match[1]);
+  const missing = [...texts, ...attributes].filter((text) => {
+    const at = english.indexOf(JSON.stringify(text) + ':');
+    return at < 0 || at > staticEnd;
+  });
+  assert.deepEqual(missing, []);
+  // The texts built by dining.js are translated later, so they only need to exist.
+  const built = ['検索する言葉：{0}', '{0}を Google マップで探す', '{0}の公式メニュー', '現在地の付近', 'リンクは{0}に開けることを確認しました。',
+    '松屋', '吉野家', '大戸屋', '丸亀製麺', 'サイゼリヤ', '日高屋', '定食', '丼・定食', 'うどん', '洋食', 'ラーメン・中華',
+    '田無駅周辺', 'ひばりヶ丘駅周辺', '保谷駅周辺', '東伏見駅周辺', '東久留米駅周辺', '武蔵境駅周辺', '花小金井駅周辺', '公式メニュー', 'Google マップで探す'];
+  assert.deepEqual(built.filter((text) => !english.includes(JSON.stringify(text) + ':')), []);
 });

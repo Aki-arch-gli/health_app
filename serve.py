@@ -31,7 +31,7 @@ for photo in (ROOT / "assets" / "dishes").glob("*.jpg"):
 for name in ("icon-192", "icon-512", "icon-maskable-512", "apple-touch-icon"):
     path = f"assets/{name}.png"
     ASSETS[f"/{path}"] = (path, "image/png")
-for name in ("ingredient_prices", "dining_directory"):
+for name in ("ingredient_prices",):
     path = f"data/{name}.json"
     ASSETS[f"/{path}"] = (path, "application/json; charset=utf-8")
 

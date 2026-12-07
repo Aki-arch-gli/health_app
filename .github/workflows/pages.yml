@@ -12,7 +12,6 @@ on:
       - 'assets/*.jpg'
       - 'assets/*.png'
       - 'assets/dishes/*.jpg'
-      - 'data/dining_directory.json'
       - 'data/ingredient_prices.json'
   workflow_dispatch:
 
@@ -36,13 +35,12 @@ jobs:
           cp assets/{dinner-hero,dinner-illustration,fish_grilled,fish_simmered,chicken_dish,pork_dish,default,pot_dish,tofu_dish,salad_vegetable,soup_miso}.jpg _site/assets/
           cp assets/{icon-192,icon-512,icon-maskable-512,apple-touch-icon}.png _site/assets/
           cp assets/dishes/*.jpg _site/assets/dishes/
-          cp data/{dining_directory,ingredient_prices}.json _site/data/
+          cp data/ingredient_prices.json _site/data/
       - name: Version the file links so a new release is not mixed with cached older files
         run: |
           v=${GITHUB_SHA::7}
           sed -i -E "s#(href=\"style\.css)\"#\1?v=$v\"#; s#(src=\"[a-z0-9]+\.js)\"#\1?v=$v\"#" _site/index.html
           sed -i "s#data/ingredient_prices.json'#data/ingredient_prices.json?v=$v'#" _site/app.js
-          sed -i "s#data/dining_directory.json'#data/dining_directory.json?v=$v'#" _site/dining.js
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
