@@ -1,0 +1,24 @@
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+test('every public recipe has a distinct JPEG for its recipe ID', () => {
+  const root = path.join(__dirname, '..');
+  const recipes = vm.runInNewContext(
+    fs.readFileSync(path.join(root, 'recipes.js'), 'utf8') + '\nrecipes;',
+  );
+  const dishes = Object.values(recipes).flat();
+  assert.equal(new Set(dishes.map(({ id }) => id)).size, dishes.length);
+  const images = new Set();
+  for (const { id } of dishes) {
+    assert.match(id, /^[a-z0-9-]+$/);
+    const image = fs.readFileSync(path.join(root, 'assets', 'dishes', id + '.jpg'));
+    assert.equal(image.readUInt16BE(0), 0xffd8, id + ' is not a JPEG');
+    const hash = createHash('sha256').update(image).digest('hex');
+    assert.ok(!images.has(hash), id + ' reuses another recipe image');
+    images.add(hash);
+  }
+});

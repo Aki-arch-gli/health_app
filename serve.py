@@ -25,6 +25,9 @@ ASSETS = {
 for name in ("dinner-hero", "dinner-illustration", "fish_grilled", "fish_simmered", "chicken_dish", "pork_dish", "default", "pot_dish", "tofu_dish", "salad_vegetable", "soup_miso"):
     path = f"assets/{name}.jpg"
     ASSETS[f"/{path}"] = (path, "image/jpeg")
+for photo in (ROOT / "assets" / "dishes").glob("*.jpg"):
+    path = f"assets/dishes/{photo.name}"
+    ASSETS[f"/{path}"] = (path, "image/jpeg")
 for name in ("icon-192", "icon-512", "icon-maskable-512", "apple-touch-icon"):
     path = f"assets/{name}.png"
     ASSETS[f"/{path}"] = (path, "image/png")

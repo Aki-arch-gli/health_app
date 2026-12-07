@@ -109,9 +109,12 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .food-count { font-size: .9rem; font-weight: 700; color: var(--rust); }
 .food-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
 .food-group-title { margin: 0 0 .2rem; padding-bottom: .2rem; border-bottom: 1px solid var(--line); font-size: .88rem; font-weight: 800; color: var(--green); }
-.meal-photo { margin: 0 0 .8rem; }
-.meal-photo img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 12px; }
-.meal-photo figcaption { margin-top: .25rem; }
+.dish-list.dish-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.dish-gallery .dish-line { display: block; }
+.dish-gallery .dish-line[data-role="main"] { grid-column: 1 / -1; }
+.dish-name { display: block; line-height: 1.45; padding-bottom: .35rem; }
+.dish-image { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; background: #f4efe5; }
+.photo-credit { margin-bottom: .75rem; }
 .dining-menu { padding-left: 1.25rem; }
 .dining-menu li { margin-bottom: .2rem; }
 .dining-menu a { display: inline-flex; align-items: center; min-height: 44px; margin-left: .15em; }

@@ -21,52 +21,6 @@ let localAi = false;
 let clearArmed = false;
 let clearTimer;
 
-const mainPhotos = {
-  salmon: ['fish_grilled.jpg', '焼き魚'],
-  'mackerel-onion': ['fish_simmered.jpg', '魚の煮物'],
-  'mackerel-tomato': ['fish_simmered.jpg', '魚料理'],
-  'cod-carrot': ['fish_simmered.jpg', '魚料理'],
-  'chicken-ginger': ['chicken_dish.jpg', '鶏肉料理'],
-  'purchased-chicken': ['chicken_dish.jpg', '鶏肉料理'],
-  'pork-cabbage': ['pork_dish.jpg', '豚肉料理'],
-  'pork-moyashi': ['pork_dish.jpg', '豚肉料理'],
-  'egg-tomato': ['default.jpg', '家庭の定食'],
-  'egg-spinach': ['default.jpg', '家庭の定食'],
-  'boiled-eggs': ['default.jpg', '家庭の定食'],
-  'moyashi-egg': ['default.jpg', '家庭の定食'],
-  'tuna-cucumber': ['fish_simmered.jpg', '魚料理'],
-  'natto-scallion': ['default.jpg', '家庭の定食'],
-  chickpeas: ['pot_dish.jpg', '煮込み料理'],
-  'chicken-teriyaki': ['chicken_dish.jpg', '鶏肉料理'],
-  'sasami-sesame': ['chicken_dish.jpg', '鶏肉料理'],
-  'chicken-pepper': ['chicken_dish.jpg', '鶏肉料理'],
-  torisoboro: ['chicken_dish.jpg', '鶏肉料理'],
-  'tsukune-tofu': ['chicken_dish.jpg', '鶏肉料理'],
-  'pork-ginger': ['pork_dish.jpg', '豚肉料理'],
-  'pork-potato': ['pot_dish.jpg', '煮込み料理'],
-  'pork-daikon': ['pot_dish.jpg', '煮込み料理'],
-  'pork-eggplant': ['pork_dish.jpg', '豚肉料理'],
-  'hakusai-pork': ['pork_dish.jpg', '豚肉料理'],
-  'pork-cabbage-curry': ['pork_dish.jpg', '豚肉料理'],
-  'hamburg-tofu': ['pork_dish.jpg', '豚肉料理'],
-  'salmon-foil': ['fish_grilled.jpg', '焼き魚'],
-  'mackerel-miso': ['fish_simmered.jpg', '魚の煮物'],
-  'tuna-cabbage': ['fish_simmered.jpg', '魚料理'],
-  'cod-tomato': ['fish_simmered.jpg', '魚料理'],
-  'tuna-tomato': ['salad_vegetable.jpg', 'サラダ'],
-  'chikuwa-moyashi': ['default.jpg', '家庭の定食'],
-  'nira-tama': ['default.jpg', '家庭の定食'],
-  'tamago-yaki': ['default.jpg', '家庭の定食'],
-  'egg-cabbage': ['default.jpg', '家庭の定食'],
-  'natto-omelet': ['default.jpg', '家庭の定食'],
-  'kakitama-tofu': ['soup_miso.jpg', '汁物'],
-  'abura-komatsuna': ['pot_dish.jpg', '煮込み料理'],
-  'soy-curry': ['pot_dish.jpg', '煮込み料理'],
-  'mince-tofu': ['pot_dish.jpg', '煮込み料理'],
-  'tofu-tomato': ['salad_vegetable.jpg', 'サラダ'],
-  'tofu-wakame': ['salad_vegetable.jpg', 'サラダ'],
-};
-
 function element(tag, className, content) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -329,10 +283,23 @@ function planEntries(groups) {
 }
 
 function dishList(meal) {
-  const list = element('dl', 'dish-list');
-  for (const role of mealRoles) {
+  const list = element('dl', 'dish-list dish-gallery');
+  for (const role of ['main', 'staple', 'side']) {
+    const dish = meal[role];
+    const title = dishCopy(dish, 0);
     const line = element('div', 'dish-line');
-    line.append(element('dt', '', t(mealLabels[role])), element('dd', '', dishCopy(meal[role], 0)));
+    line.dataset.role = role;
+    const description = element('dd');
+    const photo = element('img', 'dish-image');
+    photo.alt = t('{0}の参考写真', title);
+    photo.loading = 'lazy';
+    photo.decoding = 'async';
+    photo.width = 768;
+    photo.height = 512;
+    photo.src = 'assets/dishes/' + dish.id + '.jpg';
+    photo.addEventListener('error', () => photo.remove(), { once: true });
+    description.append(element('span', 'dish-name', title), photo);
+    line.append(element('dt', '', t(mealLabels[role])), description);
     list.append(line);
   }
   return list;
@@ -347,16 +314,8 @@ function dishInstructions(dish, people) {
   return block;
 }
 
-function mealCard(meal, people, title, { stock, showExtra = false, withPhoto = true } = {}) {
+function mealCard(meal, people, title, { stock, showExtra = false } = {}) {
   const card = element('article', 'panel menu-card');
-  const [file, subject] = mainPhotos[meal.main.id] ?? ['tofu_dish.jpg', '豆腐料理'];
-  const figure = element('figure', 'meal-photo');
-  const photo = element('img');
-  photo.src = 'assets/' + file;
-  photo.alt = t('{0}の参考写真', t(subject));
-  photo.loading = 'lazy';
-  photo.decoding = 'async';
-  figure.append(photo, element('figcaption', 'muted small', t('盛り付けの参考写真（{0}）です。この料理そのものや分量とは異なります。', t(subject))));
   const cost = mealCost(meal, ingredientPrices);
   const extra = stock ? mealCost(meal, ingredientPrices, stock) : null;
   const facts = element('dl', 'facts');
@@ -372,8 +331,8 @@ function mealCard(meal, people, title, { stock, showExtra = false, withPhoto = t
     element('p', 'menu-kicker', `${title} · ${t('{0}人分', people)}`),
     element('h3', 'menu-title', dishCopy(meal.main, 0)),
     facts,
-    ...(withPhoto ? [figure] : []),
     dishList(meal),
+    element('p', 'photo-credit muted small', t('画像は各料理をもとにAIで生成した盛り付け例です。')),
   );
   const sideWeight = sideVegetableGrams(meal);
   if (sideWeight) {
@@ -672,8 +631,7 @@ function savedItems() {
 function savedCard({ item, meal }) {
   const { key, people } = item;
   const id = key + '|' + people;
-  // The saved list leaves out the reference photo so many saved meals stay quick to scan.
-  const card = mealCard(meal, people, t('保存した献立'), { withPhoto: false });
+  const card = mealCard(meal, people, t('保存した献立'));
   const today = todayString();
   const cookedToday = item.cooked.includes(today);
   const log = element('div', 'cook-log');

@@ -215,7 +215,7 @@ Object.assign(englishText, {
   "使う食材すべての使用分 約{0}円": "All ingredients used: about ¥{0}",
   "一部の食材は単価が分からないため、金額は表示しません。": "The cost is not shown because some ingredients have no reference price.",
   "金額は使用分を1円未満切り上げた試算です。包装単位でのお支払いとは異なります。": "Costs are estimates for the amount used, rounded up to the next yen. What you pay for whole packages will differ.",
-  "盛り付けの参考写真（{0}）です。この料理そのものや分量とは異なります。": "A reference photo of a serving style ({0}). It is not this exact dish or portion.",
+  "画像は各料理をもとにAIで生成した盛り付け例です。": "These AI-generated images show example servings based on each dish.",
   "家庭の定食": "Home-style set meal",
   "{0}月{1}日": "{0}/{1}",
   "作った日: {0}（{1}回）": "Made on: {0} ({1} {1?time:times})",
