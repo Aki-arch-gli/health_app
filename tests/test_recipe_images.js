@@ -7,24 +7,7 @@ const vm = require('node:vm');
 
 // Dishes added after the photo set was made. Their photos have to be made outside this repository (the app shows
 // "Photo coming soon" until then). Delete an id from this list once its JPEG is added; an id left here is harmless.
-const awaitingPhoto = new Set([
-  'tofu-egg-toji', 'chicken-cabbage-steam', 'atsuage-cabbage-miso', 'chikuwa-egg',
-  'chicken-daikon', 'mackerel-moyashi', 'tofu-champuru', 'moyashi-nira-namul',
-  'miso-hakusai', 'daikon-carrot-nimono', 'edamame-rice', 'mushroom-rice',
-  'salmon-herb', 'salmon-teriyaki', 'salmon-chanchan', 'buri-teriyaki',
-  'buri-daikon', 'tai-acqua', 'saba-miso', 'aji-nanban',
-  'kajiki-tomato', 'shrimp-garlic', 'shrimp-tomato', 'scallop-saute',
-  'squid-pepper', 'asari-sakamushi', 'seafood-saute', 'ika-daikon',
-  'chicken-herb-roast', 'chicken-tomato-stew', 'chicken-kinoko-sakamushi', 'chicken-negi-shio',
-  'teba-sappari', 'chicken-milk-stew', 'chicken-chikuzen', 'pork-hire-herb',
-  'pork-shabu-salad', 'tonjiru', 'beef-steak-onion', 'beef-pepper-itame',
-  'beef-sukiyaki', 'meatball-tomato', 'pepper-nikuzume', 'cabbage-roll-tomato',
-  'chawanmushi-full', 'shrimp-egg-itame', 'tofu-tomato-cheese', 'chicken-chickpea-spice',
-  'salmon-cream-stew', 'kenchin-style', 'salmon-tofu-nabe', 'broccoli-garlic',
-  'tomato-cheese', 'kinoko-marinade', 'pumpkin-yogurt', 'spinach-kinoko-saute',
-  'kinpira-gobo', 'nasu-tomato-marinade', 'renkon-amazu', 'kinoko-suimono',
-  'avocado-tomato',
-]);
+const awaitingPhoto = new Set();
 
 test('every public recipe has a distinct JPEG for its recipe ID, except the dishes still awaiting a photo', () => {
   const root = path.join(__dirname, '..');
