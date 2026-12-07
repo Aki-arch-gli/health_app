@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#27543c">
+  <meta name="theme-color" content="#b8431c">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="予算と時間から朝食・昼食・夕食を選ぶための献立アプリ。">
   <title>暮らしの食卓 | 予算と時間で選べる献立</title>
@@ -74,6 +74,15 @@
               <label class="chip"><input type="radio" name="count" value="7"><span>1週間</span></label>
             </div>
           </fieldset>
+          <fieldset class="chip-group" id="style-group">
+            <legend>献立の雰囲気</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="style" value="everyday" checked><span>ふだんの食事</span></label>
+              <label class="chip"><input type="radio" name="style" value="feast"><span>ごちそう・充実</span></label>
+              <label class="chip"><input type="radio" name="style" value="all"><span>どちらも</span></label>
+            </div>
+            <p class="muted small" id="style-note">「ごちそう・充実」は食材費も調理時間も多めです。朝食は、ふだんの食事のみです。</p>
+          </fieldset>
           <div class="field-pair">
             <label>人数
               <select name="people"><option value="1">1人分</option><option value="2">2人分</option><option value="3">3人分</option><option value="4">4人分</option><option value="5">5人分</option><option value="6">6人分</option></select>
@@ -90,6 +99,8 @@
             <button class="chip-button" type="button" data-budget="200" disabled>200円</button>
             <button class="chip-button" type="button" data-budget="300" disabled>300円</button>
             <button class="chip-button" type="button" data-budget="400" disabled>400円</button>
+            <button class="chip-button" type="button" data-budget="600" disabled>600円</button>
+            <button class="chip-button" type="button" data-budget="800" disabled>800円</button>
             <button class="chip-button" type="button" data-budget="" disabled>指定しない</button>
           </div>
           <label id="basis-label" hidden>予算の対象
@@ -123,7 +134,7 @@
             <p class="muted small" id="remember-note">オンにすると、次に開いたときも同じ条件で始められます。サーバーには送らず、オフにするとすぐ消えます。</p>
           </div>
           <a class="quiet-link" href="#other-options">今日は自炊が難しい</a>
-          <p class="muted small">時間は1人分の目安で、炊飯は含みません。材料を除く機能は好みで使わない食材向けです。アレルギーがある場合は商品の表示などを確認してください。</p>
+          <p class="muted small">時間は1人分の目安で、炊飯は含みません。材料を除く機能は好みで使わない食材向けです。アレルギーがある場合は商品の表示などを確認してください。えび・いか・貝類・牛乳・小麦などを使う料理もあります。</p>
         </form>
         <div id="meal-result" class="result" role="region" aria-labelledby="meal-result-heading">
           <h3 id="meal-result-heading" tabindex="-1">献立の候補</h3>
@@ -218,11 +229,6 @@
           <p class="muted small">Google マップを新しい画面で開きます。表示される価格・評価・写真はGoogleや利用者の投稿で、このアプリでは確認していません。「安い」「健康的」かどうかは、店先のメニューや価格を見て、ご自身で判断してください。</p>
         </section>
         <div class="result">
-          <section class="panel dining-hub" aria-labelledby="chains-heading">
-            <h3 id="chains-heading">チェーン店を探す</h3>
-            <p class="small">チェーン店も Google マップで探せます。メニューや価格は各社の公式サイトで確認できます。栄養成分やアレルギー表示は、公式サイトや店頭でご確認ください。</p>
-            <ul id="dining-chains" class="dining-links"></ul>
-          </section>
           <section class="panel dining-hub" aria-labelledby="official-heading">
             <h3 id="official-heading">公式の一覧・ガイド</h3>
             <h4>東京都「からだ気くばりメニュー店」</h4>

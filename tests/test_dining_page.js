@@ -111,46 +111,25 @@ test('the station buttons fill in the place box and show which one is chosen', (
   assert.deepEqual(chips.map((chip) => chip.attrs['aria-pressed']), ['false', 'false', 'false', 'false', 'false', 'true', 'false', 'false']);
 });
 
-test('every chain links to a Google Maps search near the place and to its own official menu', () => {
-  const { byId, change } = loadDiningPage();
-  change({ place: '保谷駅周辺' });
-  const rows = byId('dining-chains').children;
-  assert.deepEqual(rows.map((row) => row.children[0].children[0].textContent), ['松屋', '吉野家', '大戸屋', '丸亀製麺', 'サイゼリヤ', '日高屋']);
-  for (const row of rows) {
-    const name = row.children[0].children[0].textContent;
-    const [map, menu] = row.children[1].children;
-    assert.equal(mapsQuery(map.href), name + ' 保谷駅周辺');
-    assert.equal(map.target, '_blank');
-    assert.equal(map.rel, 'noopener noreferrer');
-    assert.equal(map.attrs['aria-label'], name + 'を Google マップで探す');
-    assert.match(menu.href, /^https:\/\//);
-    assert.notEqual(new URL(menu.href).hostname, 'www.google.com');
-    assert.equal(menu.target, '_blank');
-    assert.equal(menu.rel, 'noopener noreferrer');
-    assert.equal(menu.attrs['aria-label'], name + 'の公式メニュー');
-  }
-  change({ place: '' });
-  assert.equal(mapsQuery(byId('dining-chains').children[0].children[1].children[0].href), '松屋');
-});
-
-test('the page keeps no restaurant data: no prices, no shop list, no data file', () => {
-  const { byId } = loadDiningPage();
+test('the page keeps no restaurant data: no prices, no shop or chain list, no data file', () => {
+  loadDiningPage();
   assert.ok(!/dining_directory/.test(diningSource + indexHtml));
-  assert.ok(!/\d[\d,]*円/.test(byId('dining-chains').textContent + diningHtml.replace(/<[^>]*>/g, '')));
+  assert.ok(!/\d[\d,]*円/.test(diningHtml.replace(/<[^>]*>/g, '')));
+  assert.ok(!/dining-chains|チェーン/.test(diningSource + diningHtml));
 });
 
 test('changing the language rebuilds the built-in text', () => {
   const { byId, switchLanguage } = loadDiningPage();
-  const before = byId('dining-chains').children[0];
+  const before = byId('dining-places').children[0];
   switchLanguage();
-  assert.notEqual(byId('dining-chains').children[0], before);
+  assert.notEqual(byId('dining-places').children[0], before);
   assert.equal(byId('dining-places').children.length, 8);
   assert.match(byId('dining-coverage').textContent, /2026年12月7日/);
 });
 
 test('every link in the eat-out section opens in a new tab safely and points at an official or Google page', () => {
   const anchors = [...diningHtml.matchAll(/<a\b[^>]*>/g)].map((match) => match[0]);
-  assert.ok(anchors.length >= 10);
+  assert.ok(anchors.length >= 8);
   const hosts = new Set();
   for (const anchor of anchors) {
     const href = /href="([^"]*)"/.exec(anchor)[1].replaceAll('&amp;', '&');
@@ -179,8 +158,7 @@ test('every fixed text and label in the eat-out section has an English text defi
   });
   assert.deepEqual(missing, []);
   // The texts built by dining.js are translated later, so they only need to exist.
-  const built = ['検索する言葉：{0}', '{0}を Google マップで探す', '{0}の公式メニュー', '現在地の付近', 'リンクは{0}に開けることを確認しました。',
-    '松屋', '吉野家', '大戸屋', '丸亀製麺', 'サイゼリヤ', '日高屋', '定食', '丼・定食', 'うどん', '洋食', 'ラーメン・中華',
-    '田無駅周辺', 'ひばりヶ丘駅周辺', '保谷駅周辺', '東伏見駅周辺', '東久留米駅周辺', '武蔵境駅周辺', '花小金井駅周辺', '公式メニュー', 'Google マップで探す'];
+  const built = ['検索する言葉：{0}', '現在地の付近', 'リンクは{0}に開けることを確認しました。',
+    '田無駅周辺', 'ひばりヶ丘駅周辺', '保谷駅周辺', '東伏見駅周辺', '東久留米駅周辺', '武蔵境駅周辺', '花小金井駅周辺'];
   assert.deepEqual(built.filter((text) => !english.includes(JSON.stringify(text) + ':')), []);
 });

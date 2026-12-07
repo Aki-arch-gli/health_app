@@ -186,6 +186,7 @@ function currentPrefs() {
     limit: form.get('limit'),
     period: form.get('period'),
     count: form.get('count'),
+    style: form.get('style'),
     preparation: form.get('preparation'),
     budget: form.get('budget') ?? '',
     budgetBasis: form.get('budgetBasis') ?? 'all',
@@ -212,7 +213,7 @@ function applyPrefs(prefs) {
     if (field instanceof RadioNodeList) field.value = value;
     else if ([...field.options].some((option) => option.value === value)) field.value = value;
   };
-  for (const name of ['people', 'limit', 'period', 'count', 'preparation', 'shopping']) setChoice(form[name], prefs[name]);
+  for (const name of ['people', 'limit', 'period', 'count', 'style', 'preparation', 'shopping']) setChoice(form[name], prefs[name]);
   if (typeof prefs.budget === 'string' && /^\d{1,6}$/.test(prefs.budget)) form.budget.value = prefs.budget;
   setChoice(form.budgetBasis, prefs.budgetBasis);
   if (typeof prefs.pantry === 'boolean') form.pantry.checked = prefs.pantry;
@@ -250,6 +251,7 @@ function mealFilters() {
     people: Number(form.get('people')),
     count: Number(form.get('count')),
     period: form.get('period') || 'dinner',
+    style: form.get('style') || 'everyday',
     preferFewer: form.get('shopping') === 'less',
     noShopping: form.get('shopping') === 'none',
     noHeat: form.get('preparation') === 'no-heat',
@@ -297,9 +299,13 @@ function dishList(meal) {
     photo.width = 768;
     photo.height = 512;
     photo.src = 'assets/dishes/' + dish.id + '.jpg';
-    photo.addEventListener('error', () => photo.remove(), { once: true });
+    // A dish whose photo has not been made yet keeps its place with a plain note, so the three tiles still line up.
+    photo.addEventListener('error', () => photo.replaceWith(element('div', 'dish-image dish-image-pending', t('写真は準備中'))), { once: true });
     // The photo comes first so the three pictures line up even when a dish name wraps to two lines.
-    description.append(photo, element('span', 'dish-name', title));
+    const name = element('span', 'dish-name', title);
+    // Feast dishes are marked so a "special" meal is easy to tell from the everyday ones.
+    if (feastRecipes.has(dish.id)) name.append(' ', element('span', 'feast-mark', t('ごちそう')));
+    description.append(photo, name);
     line.append(element('dt', '', t(mealLabels[role])), description);
     list.append(line);
   }
@@ -380,6 +386,7 @@ function statusMessage({ groups, filters }, meals) {
     ? t('希望した{0}食のうち、条件に合う{1}食を表示しています。', requested, meals.length)
     : t('{0}食分の候補を表示しています。', meals.length);
   const detail = [t('調理時間の目安 {0}分以内', limit)];
+  if (filters.style === 'feast' || filters.style === 'all') detail.push(t(filters.style === 'feast' ? 'ごちそう・充実' : 'ふだんの食事とごちそう'));
   if (budget !== null) detail.push(t('1人1食 {0}円以内（{1}）', budget, basisName(budgetBasis)));
   const repeats = groups.reduce((sum, group) => sum + repeatedMainCount(group.meals), 0);
   const lines = [lead, detail.join(' · ')];

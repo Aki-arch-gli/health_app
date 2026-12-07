@@ -68,8 +68,17 @@ function pairsWell(staple, main, side) {
   return true;
 }
 
-function candidatesFor({ limit, stock, excluded, noShopping, noHeat, period = 'dinner' }) {
+// "everyday" keeps the usual plan (no feast dishes at all); "feast" needs a feast main dish, while the staple and
+// side may be anything; any other value (or none) allows every dish. Breakfast is always everyday food.
+function styleAllows(style, role, id, period) {
+  if (style === 'everyday' || period === 'breakfast') return !feastRecipes.has(id);
+  if (style === 'feast') return role !== 'main' || feastRecipes.has(id);
+  return true;
+}
+
+function candidatesFor({ limit, stock, excluded, noShopping, noHeat, style, period = 'dinner' }) {
   const choices = Object.fromEntries(mealRoles.map((role) => [role, recipes[role].filter((dish) =>
+    styleAllows(style, role, dish.id, period) &&
     (!noHeat || noHeatRecipes.has(dish.id)) &&
     (noHeat || !readyToEatStaples.has(dish.id)) &&
     (period !== 'dinner' || !daytimeOnlyRecipes.has(dish.id)) &&
@@ -247,10 +256,12 @@ function relaxSuggestions(filters, prices, period) {
 const foodGroupTitles = ['主食・パン・麺', '肉・魚・卵', '豆腐・大豆・納豆', '野菜・きのこ・いも・海藻', '乳製品', '調味料・その他'];
 const foodGroupMembers = {
   '主食・パン・麺': ['ご飯', 'もち麦ご飯', '玄米ご飯', '雑穀ご飯', '全粒粉パン', '冷凍うどん', 'ゆでそば', 'オートミール', '市販のおにぎり'],
-  '肉・魚・卵': ['生鮭', '生たら', 'さば水煮缶', 'ツナ水煮缶', 'ちくわ', '鶏むね肉', '鶏もも肉', '鶏ささみ', '鶏ひき肉', '豚こま肉', '豚ひき肉', '加熱済み蒸し鶏', '卵'],
-  '豆腐・大豆・納豆': ['木綿豆腐', '厚揚げ', '油揚げ', '納豆', 'ひよこ豆水煮', '大豆水煮'],
-  '野菜・きのこ・いも・海藻': ['じゃがいも', 'さつまいも', '長ねぎ', 'しょうが', '乾燥わかめ', '焼きのり'],
-  '乳製品': ['スライスチーズ', '無糖ヨーグルト'],
+  '肉・魚・卵': ['生鮭', '生たら', '真鯛', 'ぶり', '生さば', '生あじ', 'めかじき', 'むきえび', 'ほたて貝柱', 'いか', 'あさり',
+    'さば水煮缶', 'ツナ水煮缶', 'ちくわ', '鶏むね肉', '鶏もも肉', '鶏ささみ', '鶏手羽元', '鶏ひき肉', '豚こま肉', '豚ロース薄切り肉', '豚ヒレ肉',
+    '豚ひき肉', '牛もも肉', '加熱済み蒸し鶏', '卵'],
+  '豆腐・大豆・納豆': ['木綿豆腐', '厚揚げ', '油揚げ', '納豆', 'ひよこ豆水煮', '大豆水煮', '冷凍むき枝豆'],
+  '野菜・きのこ・いも・海藻': ['じゃがいも', 'さつまいも', '長ねぎ', 'しょうが', 'にんにく', 'ホールトマト缶', 'レモン', 'アボカド', '乾燥わかめ', '焼きのり'],
+  '乳製品': ['スライスチーズ', '無糖ヨーグルト', '牛乳'],
 };
 function foodGroupOf(food) {
   if (vegetableIngredients.has(food)) return '野菜・きのこ・いも・海藻';

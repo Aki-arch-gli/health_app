@@ -272,7 +272,7 @@ test('foreign-resident support lists the Tokyo multilingual line and only offers
 
 test('the catalog is broad: many staples, mains and sides, each with a price and an English text', () => {
   const counts = JSON.parse(evaluate('JSON.stringify(Object.fromEntries(Object.entries(recipes).map(([role, list]) => [role, list.length])))'));
-  assert.ok(counts.staple >= 12 && counts.main >= 50 && counts.side >= 26, JSON.stringify(counts));
+  assert.ok(counts.staple >= 14 && counts.main >= 95 && counts.side >= 38, JSON.stringify(counts));
   const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
   const ids = JSON.parse(evaluate('JSON.stringify(Object.values(recipes).flat().map((dish) => dish.id))'));
   assert.equal(new Set(ids).size, ids.length, 'dish ids are unique');
@@ -288,7 +288,7 @@ test('the catalog is broad: many staples, mains and sides, each with a price and
 test('raw meat, poultry and fish dishes always say to cook them through', () => {
   const unsafe = evaluate(`
     Object.values(recipes).flat()
-      .filter((dish) => dish.ingredients.some(([name]) => /鶏|豚|ひき肉|生鮭|生たら/.test(name)) && !/加熱済み/.test(dish.ingredients.map(([name]) => name).join()))
+      .filter((dish) => dish.ingredients.some(([name]) => /鶏|豚|牛|ひき肉|生鮭|生たら|生さば|生あじ|ぶり|真鯛|めかじき|えび|いか|ほたて|あさり/.test(name)) && !/加熱済み/.test(dish.ingredients.map(([name]) => name).join()))
       .filter((dish) => !/中心|火が通|火を通/.test(dish.method))
       .map((dish) => dish.id).join(',')
   `);
@@ -327,7 +327,7 @@ test('a full week of dinners and of three daily meals uses a different main ever
 test('every catalog ingredient sits in a sensible food group, so shopping lists never bury fresh food under seasonings', () => {
   assert.equal(evaluate(`
     (() => {
-      const seasonings = new Set(['水', '塩', '油', 'こしょう', 'みそ', 'しょうゆ', '酢', 'ごま油', 'みりん', '砂糖', '白ごま', 'カレー粉']);
+      const seasonings = new Set(['水', '塩', '油', 'こしょう', 'みそ', 'しょうゆ', '酢', 'ごま油', 'みりん', '砂糖', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉']);
       const names = new Set(mealRoles.flatMap((role) => recipes[role].flatMap((dish) => dish.ingredients.map(([name]) => name))));
       const misplaced = [...names].filter((name) => (foodGroupOf(name) === '調味料・その他') !== seasonings.has(name));
       const meals = [{staple: recipes.staple[0], main: recipes.main[0], side: recipes.side[0]}];
@@ -406,23 +406,103 @@ test('saved meals load at start-up, including ones with a cooked record, and unk
 test('every seasoning in a recipe is used in its steps, and a seasoning named in the steps is listed', () => {
   assert.equal(evaluate(`
     (() => {
-      const seasonings = ['しょうゆ', 'みそ', 'ごま油', '酢', '塩', 'こしょう', '砂糖', 'みりん', '白ごま', 'カレー粉'];
+      const seasonings = ['しょうゆ', 'みそ', 'ごま油', '酢', '塩', 'こしょう', '砂糖', 'みりん', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉'];
       const problems = [];
       for (const role of mealRoles) {
         for (const dish of recipes[role]) {
           const names = dish.ingredients.map(([name]) => name);
           const steps = dish.method.replaceAll('油揚げ', '');
+          // Olive oil is its own seasoning; plain oil is only checked where the steps name it on its own.
+          const plainOilSteps = steps.replaceAll('オリーブ油', '');
           for (const name of names.filter((item) => seasonings.includes(item) || item === '油')) {
             const used = steps.includes(name) || steps.includes('調味料') || (name === '油' && /炒|焼|熱/.test(steps));
             if (!used) problems.push(dish.id + ' lists ' + name + ' but the steps never use it');
           }
           for (const name of [...seasonings, '油']) {
             const covered = names.includes(name) || (name === '油' && names.includes('ごま油'));
-            if (steps.includes(name) && !covered) problems.push(dish.id + ' uses ' + name + ' in the steps but does not list it');
+            if ((name === '油' ? plainOilSteps : steps).includes(name) && !covered) problems.push(dish.id + ' uses ' + name + ' in the steps but does not list it');
           }
         }
       }
       return problems.length === 0 ? true : problems.join('; ');
     })()
   `), true);
+});
+
+// ------------------------------------------------------------ everyday and feast meals
+test('the feast catalog is big enough, all its ids exist, and every feast dish has a known price', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const all = new Map(mealRoles.flatMap((role) => recipes[role].map((dish) => [dish.id, dish])));
+      const missing = [...feastRecipes].filter((id) => !all.has(id));
+      const unpriced = [...feastRecipes].filter((id) => estimateCost(all.get(id).ingredients.map(([name, quantity, unit]) => ({ name, quantity, unit })), prices) === null);
+      const mains = [...feastRecipes].filter((id) => recipes.main.some((dish) => dish.id === id));
+      return missing.length === 0 && unpriced.length === 0 && feastRecipes.size >= 50 && mains.length >= 35;
+    })()
+  `), true);
+});
+
+test('"everyday" never offers a feast dish, "feast" always has a feast main (outside breakfast), and "all" offers both', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = { limit: 40, stock: new Set(), excluded: new Set() };
+      const feastIn = (meal) => mealRoles.some((role) => feastRecipes.has(meal[role].id));
+      const everyday = ['breakfast', 'lunch', 'dinner'].flatMap((period) => candidatesFor({ ...base, period, style: 'everyday' }));
+      const feast = ['lunch', 'dinner'].flatMap((period) => candidatesFor({ ...base, period, style: 'feast' }));
+      const feastBreakfast = ['feast', 'all'].flatMap((style) => candidatesFor({ ...base, period: 'breakfast', style }));
+      const all = candidatesFor({ ...base, period: 'dinner', style: 'all' });
+      const unset = candidatesFor({ ...base, period: 'dinner' });
+      return everyday.length > 0 && !everyday.some(feastIn)
+        && feast.length > 0 && feast.every((meal) => feastRecipes.has(meal.main.id))
+        && feastBreakfast.length > 0 && !feastBreakfast.some(feastIn)
+        && all.some(feastIn) && all.some((meal) => !feastIn(meal)) && unset.length === all.length;
+    })()
+  `), true);
+});
+
+test('feast meals give enough different mains for a week of dinners, lunches and a day, at a generous time limit', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = { period: 'day', count: 7, limit: 40, stock: new Set(['水']), excluded: new Set(), budget: null, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false, style: 'feast' };
+      const groups = planMealPeriods(filters, prices, []);
+      const dinners = groups.find((group) => group.period === 'dinner').meals;
+      const lunches = groups.find((group) => group.period === 'lunch').meals;
+      const breakfasts = groups.find((group) => group.period === 'breakfast').meals;
+      return dinners.length === 7 && repeatedMainCount(dinners) === 0 && dinners.every((meal) => feastRecipes.has(meal.main.id))
+        && lunches.length === 7 && lunches.every((meal) => feastRecipes.has(meal.main.id))
+        && breakfasts.length === 7 && breakfasts.every((meal) => !feastRecipes.has(meal.main.id));
+    })()
+  `), true);
+});
+
+test('the everyday plan with no budget is unchanged by the feast dishes, and the new everyday dishes can be planned', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = { limit: 20, stock: new Set(['水']), excluded: new Set(), period: 'dinner' };
+      const newMains = ['tofu-egg-toji', 'chicken-cabbage-steam', 'atsuage-cabbage-miso', 'chikuwa-egg', 'chicken-daikon', 'mackerel-moyashi', 'tofu-champuru'];
+      const mains = new Set(candidatesFor({ ...base, limit: 40, style: 'everyday' }).map((meal) => meal.main.id));
+      const cheap = candidatesFor({ ...base, style: 'everyday' }).filter((meal) => mealCost(meal, prices) <= 250);
+      return newMains.every((id) => mains.has(id)) && cheap.length > 0
+        && cheap.every((meal) => mealRoles.every((role) => !feastRecipes.has(meal[role].id)));
+    })()
+  `), true);
+});
+
+test('the style choice is on the form, defaults to everyday meals, and has an English text defined before the page reads it', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const group = html.slice(html.indexOf('<fieldset class="chip-group" id="style-group">'), html.indexOf('</fieldset>', html.indexOf('id="style-group"')));
+  assert.match(group, /name="style" value="everyday" checked/);
+  assert.match(group, /name="style" value="feast"/);
+  assert.match(group, /name="style" value="all"/);
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  const staticEnd = english.indexOf('const languageChoice');
+  const texts = group.replace(/<[^>]*>/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean);
+  const missing = texts.filter((text) => {
+    const at = english.indexOf(JSON.stringify(text) + ':');
+    return at < 0 || at > staticEnd;
+  });
+  assert.deepEqual(missing, []);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /style: form\.get\('style'\) \|\| 'everyday'/);
+  for (const text of ['ふだんの食事とごちそう', 'ごちそう', '写真は準備中']) assert.ok(english.includes(JSON.stringify(text) + ':'), text);
 });
