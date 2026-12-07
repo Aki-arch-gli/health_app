@@ -57,7 +57,7 @@ async function loadDiningPage(values = {}) {
     vegetables: { checked: false },
     category: new FakeNode('select'),
   };
-  const formValues = { station: '田無駅周辺', radius: '2', ceiling: '', category: '', kind: '', sort: 'distance', ...values };
+  const formValues = { station: '田無駅周辺', radius: '2', ceiling: '', category: '', sort: 'distance', ...values };
   form.elements.ceiling.value = formValues.ceiling;
   const chips = ['500', '700', '1000', ''].map((amount) => {
     const chip = new FakeNode('button');
@@ -108,8 +108,8 @@ async function loadDiningPage(values = {}) {
   return { page, byId, chips, formValues, results: byId('dining-results') };
 }
 
-test('the chain list shows a summary, a nearest and a cheapest mark, and walking minutes', async () => {
-  const { byId, results } = await loadDiningPage({ kind: 'chain' });
+test('the dining list shows a summary, a nearest and a cheapest mark, and walking minutes', async () => {
+  const { byId, results } = await loadDiningPage();
   const cards = results.withClass('dining-card');
   assert.ok(cards.length >= 2);
   const summary = results.withClass('dining-summary')[0].textContent;
@@ -122,9 +122,7 @@ test('the chain list shows a summary, a nearest and a cheapest mark, and walking
     assert.match(card.withClass('dining-where')[0].textContent, /徒歩約\d+分/);
     assert.ok(card.withClass('dining-price').length >= 1);
   }
-  const chains = new Set(directory.places.map((place) => place.group)).size;
-  assert.ok(byId('dining-coverage').textContent.includes(
-    `個人店${directory.local_places.length}店と、チェーン店${directory.places.length}店舗（${chains}チェーン）`));
+  assert.match(byId('dining-coverage').textContent, /20店舗（5チェーン）/);
 });
 
 test('with a budget every listed price fits it, and the leftover is shown', async () => {
@@ -145,81 +143,17 @@ test('a single result carries no nearest or cheapest mark, and walking time is n
   assert.equal(vm.runInContext('distanceText(0.45)', page), '出発点から直線 約450m');
 });
 
-test('independent shops come first, with hours, a phone link and no invented price', async () => {
-  const { results } = await loadDiningPage({ kind: 'local' });
-  const cards = results.withClass('dining-card');
-  assert.ok(cards.length >= 5);
-  assert.equal(results.withClass('dining-price').length, 0);
-  assert.match(results.withClass('dining-section-title')[0].textContent, new RegExp(`地元の個人店（${cards.length}店）`));
-  assert.ok(results.withClass('dining-summary')[0].textContent.includes('なし'));
-  const distances = cards.map((card) => Number(/約(\d+)分/.exec(card.withClass('dining-where')[0].textContent)[1]));
-  assert.deepEqual(distances, [...distances].sort((a, b) => a - b));
-  for (const card of cards) {
-    const text = card.textContent;
-    assert.ok(text.includes('営業時間') && text.includes('定休日') && text.includes('住所'));
-    assert.equal(card.withClass('dining-unknown').length, 1);
-    assert.ok(text.includes('Google マップで店名を検索') && text.includes('東京都の登録ページ'));
-  }
-});
-
-test('with a budget independent shops are still listed, and are never called affordable', async () => {
-  const { results } = await loadDiningPage({ ceiling: '400' });
-  const local = results.withClass('dining-local');
-  assert.ok(local.length > 0);
-  for (const card of local) {
-    assert.equal(card.withClass('dining-price').length, 0);
-    assert.doesNotMatch(card.textContent, /予算まであと|予算ちょうど/);
-    assert.match(card.withClass('dining-unknown')[0].textContent, /価格は未確認/);
-  }
-  const titles = results.withClass('dining-section-title').map((node) => node.textContent);
-  assert.ok(titles.some((title) => title.startsWith('地元の個人店')));
-});
-
-test('the vegetable and cuisine filters apply to independent shops too', async () => {
-  const vegetables = await loadDiningPage({ kind: 'local', vegetables: true });
-  const cards = vegetables.results.withClass('dining-local');
-  assert.ok(cards.length > 0);
-  assert.ok(cards.every((card) => card.textContent.includes('野菜たっぷりのメニュー')));
-  const japanese = await loadDiningPage({ kind: 'local', category: '和食', radius: '5' });
-  const kinds = japanese.results.withClass('dining-local');
-  assert.ok(kinds.length > 0);
-  assert.ok(kinds.every((card) => card.withClass('tag-kind')[0].textContent.includes('和食')));
-});
-
-test('English shows the shop English name, hours and menu', async () => {
-  const { page } = await loadDiningPage();
-  page.siteLanguage = 'en';
-  const first = directory.local_places[0];
-  assert.equal(vm.runInContext('placeName(diningDirectory.local_places[0])', page), first.name_en);
-  assert.equal(vm.runInContext("localText(diningDirectory.local_places[0], 'hours')", page), first.hours_en);
-  assert.equal(vm.runInContext('menuTitle(diningDirectory.local_places[0].menus[0])', page), first.menus[0].title_en);
-  assert.equal(vm.runInContext('placeName(diningDirectory.places[0])', page), directory.places[0].name);
-});
-
-test('every independent shop record is complete and sits in the covered area', () => {
-  const efforts = new Set(['veg', 'balance', 'salt', 'senior']);
-  const salt = new Set(['care', 'seasoning', 'side', 'pickles']);
-  const known = new Set([...Object.values(directory.categories), '和食', 'カフェ・軽食']);
-  const ids = new Set();
-  assert.match(directory.local_source.url, /^https:\/\/www\.hokeniryo\.metro\.tokyo\.lg\.jp\//);
-  assert.match(directory.local_source.checked_on, /^\d{4}-\d{2}-\d{2}$/);
-  for (const place of directory.local_places) {
-    assert.ok(!ids.has(place.id), place.id + ' is listed twice');
-    ids.add(place.id);
-    for (const field of ['name', 'name_en', 'address', 'category', 'hours', 'hours_en', 'closed', 'closed_en', 'url']) {
-      assert.ok(typeof place[field] === 'string' && place[field].trim(), `${place.id} needs ${field}`);
-    }
-    assert.ok(known.has(place.category), `${place.id} has an unknown category`);
-    assert.ok(place.lat > 35.65 && place.lat < 35.8 && place.lon > 139.4 && place.lon < 139.6, `${place.id} is outside the area`);
-    assert.match(place.url, /^https:\/\/www\.tokyo-walkingmap\.metro\.tokyo\.lg\.jp\/area_guide\/kyoryoku\/\d+$/);
-    assert.ok(!place.phone || /^\d{2,4}-\d{2,4}-\d{4}$/.test(place.phone), `${place.id} phone looks wrong`);
-    assert.ok(place.efforts.length > 0 && place.efforts.every((effort) => efforts.has(effort)));
-    assert.ok(place.salt.every((item) => salt.has(item)));
-    assert.equal(place.efforts.includes('salt'), place.salt.length > 0);
-    assert.equal(place.efforts.includes('veg'), place.menus.some((menu) => menu.kind === 'veg'));
-    assert.equal(place.efforts.includes('balance'), place.menus.some((menu) => menu.kind === 'balance'));
-    for (const menu of place.menus) assert.ok(menu.title && menu.title_en);
-    assert.equal(Boolean(place.note), Boolean(place.note_en));
-    assert.ok(!('price' in place) && !('meals' in place), `${place.id} must not carry an unverified price`);
-  }
+test('the Google Maps search buttons follow the chosen station and cuisine, in Japanese words', async () => {
+  const { byId } = await loadDiningPage({ category: 'うどん' });
+  const query = (id) => {
+    const url = new URL(byId(id).href);
+    assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/search/');
+    assert.equal(url.searchParams.get('api'), '1');
+    return url.searchParams.get('query');
+  };
+  assert.equal(query('finder-healthy'), '野菜たっぷり うどん 田無駅周辺');
+  assert.equal(query('finder-cheap'), '安い うどん 田無駅周辺');
+  assert.equal(query('finder-local'), '食堂 定食屋 田無駅周辺');
+  const plain = await loadDiningPage();
+  assert.equal(new URL(plain.byId('finder-cheap').href).searchParams.get('query'), '安い ランチ 定食 田無駅周辺');
 });
