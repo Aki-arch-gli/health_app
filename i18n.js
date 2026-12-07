@@ -313,7 +313,16 @@ Object.assign(englishText, {
   "豆腐・大豆・納豆": "Tofu, soybeans and natto",
   "野菜・きのこ・いも・海藻": "Vegetables, mushrooms, potatoes and seaweed",
   "乳製品": "Dairy",
-  "調味料・その他": "Seasonings and others"
+  "調味料・その他": "Seasonings and others",
+  "500円": "¥500",
+  "700円": "¥700",
+  "1000円": "¥1,000",
+  "外食でも食事を整えるコツ": "Tips for balanced meals when eating out",
+  "丼ものや麺類だけのときは、野菜のサイドや小鉢を一品足すと、主食・主菜・副菜に近づきます。": "If you have only a rice bowl or noodles, add a vegetable side dish to get closer to a staple, main and side.",
+  "「野菜つき」の印は、公式メニューにある野菜を添えた組み合わせの例です。量は店や時間帯で変わります。": "The “With vegetables” tag marks combinations on the official menu that include vegetables. Amounts vary by restaurant and time.",
+  "ラーメンやうどんは、汁を全部飲まないようにすると、塩分を控えやすくなります。": "With ramen or udon, leaving some of the broth makes it easier to cut down on salt.",
+  "アレルギーや治療食（減塩・糖尿病・腎臓病など）が必要な方は、各店の公式サイトで原材料や栄養成分を確認し、主治医や管理栄養士に相談してください。": "If you have allergies or need a therapeutic diet (low salt, diabetes, kidney disease and so on), check ingredients and nutrition on each restaurant’s official site and ask your doctor or dietitian.",
+  "農林水産省「食事バランスガイド」": "Ministry of Agriculture, Forestry and Fisheries: “Shokuji Balance Guide” (in Japanese)"
 });
 
 const languageChoice = document.getElementById('language-choice');
@@ -634,6 +643,18 @@ Object.assign(englishText, {
   "Google マップで店舗の位置": "See location on Google Maps",
   "公式の店舗情報": "Official store information",
   "出発点から直線 約{0}m": "About {0} m from start (straight line)",
+  "出発点から直線 約{0}km": "About {0} km from start (straight line)",
+  "徒歩約{0}分": "About {0} min on foot",
+  "野菜つき": "With vegetables",
+  "予算ちょうど": "Right at your budget",
+  "予算まであと{0}円": "¥{0} under budget",
+  "いちばん近い": "Nearest",
+  "いちばん安い": "Lowest price",
+  "条件に合う店": "Matching restaurants",
+  "いちばん安い例": "Lowest-priced example",
+  "いちばん近い店": "Nearest restaurant",
+  "徒歩の目安は、直線距離の1.3倍を分速80mで歩く場合の概算です。実際の道のりと時間は「Google マップで徒歩ルート」で確認してください。": "Walking times are rough estimates: the straight-line distance times 1.3, walked at 80 m a minute. Check the real route and time with “Walking directions on Google Maps”.",
+  "登録店は、西東京市と近隣の{0}店舗（{1}チェーン）です。ここにないお店は、下のGoogle マップで探せます。": "{0} registered {0?restaurant:restaurants} from {1} {1?chain:chains} in and around Nishitokyo. For places not listed here, use Google Maps below.",
   "北": "N",
   "選んだ位置の店舗": "Restaurants at this marker",
   "出発点: {0}": "Starting point: {0}",

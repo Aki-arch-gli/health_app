@@ -58,36 +58,87 @@ function restaurantDetails(index, caption) {
 
 function distanceText(distance) {
   const meters = Math.round(distance * 100) * 10;
-  return meters < 30 ? t('出発点のすぐ近く') : t('出発点から直線 約{0}m', meters);
+  if (meters < 30) return t('出発点のすぐ近く');
+  return meters < 1000
+    ? t('出発点から直線 約{0}m', meters)
+    : t('出発点から直線 約{0}km', (meters / 1000).toFixed(1));
 }
 
-function diningCard({ place, distance, meals }, index, station) {
-  const card = element('article', 'panel contact');
+// Streets are longer than the straight line, so the distance is stretched by 30 percent and walked at the usual 80 m a minute.
+function walkingMinutes(distance) {
+  return Math.max(1, Math.round(distance * 1000 * 1.3 / 80));
+}
+
+const categoryIcons = { '丼・定食': '🍚', '洋食': '🍝', 'ラーメン・中華': '🍜', 'うどん': '🍜' };
+
+function diningTag(text, className = '') {
+  return element('span', 'tag ' + className, text);
+}
+
+function diningMeal(meal, ceiling) {
+  const row = element('li', 'dining-meal');
+  const head = element('div', 'dining-meal-head');
+  head.append(
+    element('span', 'dining-meal-title', t(meal.title)),
+    element('strong', 'dining-price', t('{0}円', meal.price.toLocaleString('ja-JP'))),
+  );
+  const notes = element('div', 'dining-meal-notes');
+  if (meal.vegetables) notes.append(diningTag(t('野菜つき'), 'tag-veg'));
+  if (Number.isFinite(ceiling)) {
+    const left = ceiling - meal.price;
+    notes.append(diningTag(left === 0 ? t('予算ちょうど') : t('予算まであと{0}円', left.toLocaleString('ja-JP'))));
+  }
+  meal.sources.forEach((url, index) => {
+    const label = t('公式メニュー') + (meal.sources.length > 1 ? ' ' + (index + 1) : '');
+    const source = link(url, label, 'quiet-link');
+    // Several dishes on one card each have an "official menu" link, so say which dish it belongs to.
+    source.setAttribute('aria-label', t(meal.title) + ' ' + label);
+    notes.append(source);
+  });
+  row.append(head, notes);
+  return row;
+}
+
+function diningCard({ place, distance, meals }, index, station, { ceiling, badges = [] } = {}) {
+  const card = element('article', 'panel contact dining-card');
   card.id = 'restaurant-' + (index + 1);
   card.tabIndex = -1;
+  const category = diningDirectory.categories[place.group];
+  const tags = element('div', 'dining-tags');
+  const icon = element('span', 'dining-icon', categoryIcons[category] ?? '🍽');
+  icon.setAttribute('aria-hidden', 'true');
+  const kind = diningTag('', 'tag-kind');
+  kind.append(icon, document.createTextNode(t(category)));
+  tags.append(kind, ...badges.map((text) => diningTag(text, 'tag-highlight')));
+  const where = element('p', 'dining-where');
+  where.append(element('span', '', distanceText(distance)), element('span', '', t('徒歩約{0}分', walkingMinutes(distance))));
   const list = element('ul', 'dining-menu');
-  for (const meal of meals) {
-    const row = element('li', '', t(meal.title) + ' · ' + t('{0}円', meal.price.toLocaleString('ja-JP')));
-    meal.sources.forEach((url, index) => {
-      const label = t('公式メニュー') + (meal.sources.length > 1 ? ' ' + (index + 1) : '');
-      const source = link(url, label);
-      // Several dishes on one card each have an "official menu" link, so say which dish it belongs to.
-      source.setAttribute('aria-label', t(meal.title) + ' ' + label);
-      row.append(document.createTextNode(' '), source);
-    });
-    list.append(row);
-  }
+  list.append(...meals.map((meal) => diningMeal(meal, ceiling)));
   const actions = element('div', 'actions');
   const coordinates = [place.lat, place.lon].join(',');
   actions.append(
-    link(walkingDirections(place, station), t('Google マップで徒歩ルート'), 'button secondary'),
-    link(mapsUrl('search', { query: coordinates }), t('Google マップで店舗の位置'), 'quiet-link'),
-    link(place.url, t('公式の店舗情報（営業時間）'), 'quiet-link'),
+    link(walkingDirections(place, station), t('Google マップで徒歩ルート'), 'button primary'),
+    link(mapsUrl('search', { query: coordinates }), t('Google マップで店舗の位置'), 'button secondary'),
+    link(place.url, t('公式の店舗情報（営業時間）'), 'button secondary'),
   );
-  card.append(element('h3', '', (index + 1) + '. ' + t(place.name)),
-    element('p', 'muted small', t(diningDirectory.categories[place.group]) + ' · ' + distanceText(distance)),
-    list, actions);
+  card.append(element('h3', '', (index + 1) + '. ' + t(place.name)), tags, where, list, actions);
   return card;
+}
+
+// Three tiles above the list answer the usual first questions: how many, how cheap, how close.
+function diningSummary(matches, cheapest, nearest) {
+  const box = element('dl', 'facts dining-summary');
+  const tile = (label, value, place) => {
+    const cell = element('div');
+    const detail = element('dd', '', value);
+    if (place) detail.append(element('span', 'sub', t(place.name)));
+    cell.append(element('dt', '', label), detail);
+    box.append(cell);
+  };
+  tile(t('条件に合う店'), t('{0}店', matches.length));
+  tile(t('いちばん安い例'), t('{0}円', cheapest.meals[0].price.toLocaleString('ja-JP')), cheapest.place);
+  tile(t('いちばん近い店'), t('徒歩約{0}分', walkingMinutes(nearest.distance)), nearest.place);
+  return box;
 }
 
 function plotDining(matches, origin, start) {
@@ -357,15 +408,29 @@ function showDining() {
   diningStatus.textContent = matches.length
     ? t('{0}から、条件に合う登録店 {1}件（{2}）', start, matches.length, t(sortByPrice ? '安い順' : '近い順'))
     : t('{0}から、条件に合う登録店はありませんでした。範囲や予算を変えて探せます。', start);
-  diningResults.replaceChildren(...matches.map((result, index) => diningCard(result, index, station)));
+  syncCeilingChips();
+  // With several results, mark the closest and the cheapest so the choice is easy to see.
+  const nearest = matches.reduce((best, result) => (result.distance < best.distance ? result : best), matches[0]);
+  const cheapest = matches.reduce((best, result) => (result.meals[0].price < best.meals[0].price ? result : best), matches[0]);
+  diningResults.replaceChildren(...matches.map((result, index) => diningCard(result, index, station, {
+    ceiling,
+    badges: matches.length > 1
+      ? [result === nearest ? t('いちばん近い') : '', result === cheapest ? t('いちばん安い') : ''].filter(Boolean)
+      : [],
+  })));
   plotDining(matches, origin, start);
   mapSearch = { matches, origin, start, station };
   if (matches.length) renderStreetMap();
   else stopStreetMap();
   if (matches.length) {
-    diningResults.prepend(element('p', 'muted small dining-prices',
-      t('{0}に確認した公式メニューの税込例です。店舗や時間帯によって変わります。', checkedDate(diningDirectory.checked_on)) + ' ' +
-      t('営業時間・定休日は店舗ごとに異なるため、出かける前に各店の「公式の店舗情報」で確認してください。')));
+    diningResults.prepend(
+      diningSummary(matches, cheapest, nearest),
+      element('p', 'muted small dining-prices',
+        t('{0}に確認した公式メニューの税込例です。店舗や時間帯によって変わります。', checkedDate(diningDirectory.checked_on)) + ' ' +
+        t('営業時間・定休日は店舗ごとに異なるため、出かける前に各店の「公式の店舗情報」で確認してください。')),
+      element('p', 'muted small dining-prices',
+        t('徒歩の目安は、直線距離の1.3倍を分速80mで歩く場合の概算です。実際の道のりと時間は「Google マップで徒歩ルート」で確認してください。')),
+    );
   } else {
     const box = element('div', 'panel recovery');
     const far = diningOrigin && Math.min(...diningDirectory.places.map((place) => diningDistance(origin, place))) > 8;
@@ -379,6 +444,27 @@ function showDining() {
   }
   const terms = [vegetables ? '野菜料理' : '手頃な価格', category || '定食'].join(' ');
   byId('dining-fallback').href = mapsUrl('search', { query: diningOrigin ? terms : terms + ' ' + station });
+}
+
+// The budget buttons fill in the box for people who would rather tap than type.
+const ceilingInput = diningForm.elements.ceiling;
+const ceilingChips = [...document.querySelectorAll('#dining-budget-presets button')];
+function syncCeilingChips() {
+  for (const chip of ceilingChips) chip.setAttribute('aria-pressed', String(chip.dataset.ceiling === ceilingInput.value));
+}
+for (const chip of ceilingChips) {
+  chip.addEventListener('click', () => {
+    ceilingInput.value = chip.dataset.ceiling;
+    if (diningDirectory) showDining();
+    else syncCeilingChips();
+  });
+}
+ceilingInput.addEventListener('input', syncCeilingChips);
+
+function showCoverage() {
+  const chains = new Set(diningDirectory.places.map((place) => place.group)).size;
+  byId('dining-coverage').textContent = t('登録店は、西東京市と近隣の{0}店舗（{1}チェーン）です。ここにないお店は、下のGoogle マップで探せます。',
+    diningDirectory.places.length, chains);
 }
 
 diningForm.addEventListener('submit', (event) => {
@@ -430,8 +516,10 @@ fetch('data/dining_directory.json').then((response) => {
   diningStation.selectedIndex = 1;
   diningStation.disabled = false;
   diningForm.querySelector('[type="submit"]').disabled = false;
+  for (const chip of ceilingChips) chip.disabled = false;
   locateDining.disabled = !navigator.geolocation;
   if (!navigator.geolocation) noLocationNote();
+  showCoverage();
   showDining();
 }).catch(() => {
   diningLoadFailed = true;
@@ -445,6 +533,7 @@ document.addEventListener('kurashi-language-change', () => {
   } else if (diningDirectory) {
     for (const option of diningStation.options) option.textContent = t(option.value || '現在地');
     for (const option of diningCategory.options) option.textContent = t(option.value || '指定なし');
+    showCoverage();
     showDining();
   }
 });

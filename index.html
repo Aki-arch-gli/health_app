@@ -181,6 +181,7 @@
       <summary><h2 id="dining-heading">近くの外食を探す</h2></summary>
       <div class="section-intro">
         <p>西東京市と近隣の登録店から、予算に合うメニュー例を探せます。</p>
+        <p class="muted small" id="dining-coverage"></p>
       </div>
       <div class="meal-layout">
         <form id="dining-form" class="panel controls">
@@ -193,6 +194,12 @@
               <input type="number" name="ceiling" inputmode="numeric" min="1" step="1" placeholder="例 600">
             </label>
           </div>
+          <div class="chips budget-presets" id="dining-budget-presets" role="group" aria-label="予算の目安から選ぶ">
+            <button class="chip-button" type="button" data-ceiling="500" aria-pressed="false" disabled>500円</button>
+            <button class="chip-button" type="button" data-ceiling="700" aria-pressed="false" disabled>700円</button>
+            <button class="chip-button" type="button" data-ceiling="1000" aria-pressed="false" disabled>1000円</button>
+            <button class="chip-button" type="button" data-ceiling="" aria-pressed="true" disabled>指定しない</button>
+          </div>
           <label>料理の種類<select name="category" id="dining-category"><option value="">指定なし</option></select></label>
           <label>並べ方<select name="sort"><option value="distance">近い順</option><option value="price">安い順</option></select></label>
           <label class="check"><input type="checkbox" name="vegetables"> 野菜料理付き・野菜を使ったメニュー</label>
@@ -202,6 +209,7 @@
         </form>
         <div class="result">
           <p id="dining-status" role="status">店舗情報を読み込んでいます。</p>
+          <div id="dining-results"></div>
           <figure id="dining-map" class="panel dining-map" hidden>
             <figcaption>外食候補の位置</figcaption>
             <p class="muted small">道路地図を表示すると、表示する周辺の地図画像をOpenStreetMapから読み込みます。</p>
@@ -216,7 +224,16 @@
             <div id="dining-plot" class="dining-plot" role="group" aria-label="外食候補の位置"></div>
             <p id="dining-plot-legend" class="muted small">北が上。青い印が出発点です。番号を押すと店舗情報が開き、「＋」は近くに複数の店舗がある印です。道路や経路はGoogle マップで確認できます。</p>
           </figure>
-          <div id="dining-results"></div>
+          <details class="panel dining-tips">
+            <summary>外食でも食事を整えるコツ</summary>
+            <ul>
+              <li>丼ものや麺類だけのときは、野菜のサイドや小鉢を一品足すと、主食・主菜・副菜に近づきます。</li>
+              <li>「野菜つき」の印は、公式メニューにある野菜を添えた組み合わせの例です。量は店や時間帯で変わります。</li>
+              <li>ラーメンやうどんは、汁を全部飲まないようにすると、塩分を控えやすくなります。</li>
+              <li>アレルギーや治療食（減塩・糖尿病・腎臓病など）が必要な方は、各店の公式サイトで原材料や栄養成分を確認し、主治医や管理栄養士に相談してください。</li>
+            </ul>
+            <a class="quiet-link" href="https://www.maff.go.jp/j/balance_guide/">農林水産省「食事バランスガイド」</a>
+          </details>
           <a id="dining-fallback" class="quiet-link" href="https://www.google.com/maps/search/?api=1&amp;query=手頃な価格+定食">周辺のお店をGoogle マップで探す</a>
         </div>
       </div>

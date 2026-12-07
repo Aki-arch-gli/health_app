@@ -121,10 +121,29 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .dish-name { display: block; line-height: 1.45; padding-top: .35rem; }
 .dish-image { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; background: #f4efe5; }
 .photo-credit { margin-bottom: .75rem; }
-.dining-menu { padding-left: 1.25rem; }
-.dining-menu li { margin-bottom: .2rem; }
-.dining-menu a { display: inline-flex; align-items: center; min-height: 44px; margin-left: .15em; }
-.dining-prices { margin-bottom: .6rem; }
+.dining-summary { margin: 0 0 .7rem; }
+.facts.dining-summary dd { white-space: normal; }
+.dining-summary .sub { display: block; margin-top: .1rem; font-size: .88rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.dining-prices { margin-bottom: .45rem; }
+.dining-card { border-top: 4px solid var(--green); }
+.dining-card h3 { font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+.dining-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .15rem; }
+.tag { display: inline-flex; align-items: center; gap: .35em; padding: .1rem .7rem; border-radius: 999px; background: var(--leaf); color: var(--green); font-size: .92rem; font-weight: 700; line-height: 1.6; }
+.tag-highlight { background: var(--rust); color: #fff; }
+.tag-veg { background: #e6f1d8; }
+.dining-where { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--muted); font-size: .96rem; }
+.dining-menu { display: grid; gap: .5rem; margin: .6rem 0 .7rem; padding: 0; list-style: none; }
+.dining-meal { padding: .6rem .8rem; border-radius: 12px; background: #f4f1e6; }
+.dining-meal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .75rem; }
+.dining-meal-title { min-width: 0; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.dining-price { font-size: 1.35rem; font-weight: 800; line-height: 1.4; white-space: nowrap; }
+.dining-meal-notes { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; margin-top: .15rem; }
+.dining-meal-notes .quiet-link { display: inline-flex; align-items: center; min-height: 44px; }
+.dining-card .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dining-tips { margin-top: .8rem; }
+.dining-tips summary { font-weight: 700; }
+.dining-tips ul { margin: .6rem 0; padding-left: 1.25rem; }
+.dining-tips li { margin-bottom: .35rem; }
 .dining-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: 0; }
 .dining-map figcaption { font-weight: 750; }
 .dining-plot { position: relative; aspect-ratio: 1; max-width: 430px; width: 100%; margin-inline: auto; background: radial-gradient(circle, transparent 23%, #bacbb7 23.5%, transparent 24%, transparent 42%, #bacbb7 42.5%, transparent 43%), #eef3e9; border: 1px solid #a6b6a2; border-radius: 14px; }
@@ -229,12 +248,9 @@ html[lang="en"] .dish-line { grid-template-columns: 4.2em minmax(0, 1fr); }
   .wrap { width: calc(100% - 2rem); }
   .hero { margin-top: 1.05rem; }
   .meal-layout, .consult-layout { grid-template-columns: minmax(0, 1fr); }
-  /* On a phone the shop list comes before the map, since the list is the answer. */
-  #dining-results { order: 1; }
-  #dining-map { order: 2; }
-  #dining-fallback { order: 3; }
 }
 @media (max-width: 560px) {
+  .facts.dining-summary dd { text-align: right; }
   .facts { grid-template-columns: 1fr; gap: .35rem; }
   .facts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .75rem; padding: .5rem .8rem; }
   .facts dt { min-width: 0; overflow-wrap: anywhere; }
