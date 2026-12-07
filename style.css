@@ -126,7 +126,16 @@ input[type="checkbox"] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent
 .dining-summary .sub { display: block; margin-top: .1rem; font-size: .88rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
 .dining-prices { margin-bottom: .45rem; }
 .dining-card { border-top: 4px solid var(--green); }
-.dining-card h3 { font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+.dining-section-title { margin: 1.2rem 0 .5rem; font-size: 1.3rem; line-height: 1.4; }
+.dining-card h4 { margin: 0; font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+.dining-local { border-top-color: var(--rust); }
+.tag-local { background: var(--rust); color: #fff; }
+.dining-info { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .35rem .9rem; margin: .6rem 0; padding: .7rem .85rem; border-radius: 12px; background: #f4f1e6; }
+.dining-info dt { font-size: .92rem; font-weight: 700; color: var(--muted); }
+.dining-info dd { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.dining-info .quiet-link { display: inline-flex; align-items: center; min-height: 44px; }
+.dining-note { margin: .4rem 0; }
+.dining-unknown { margin: .5rem 0 .7rem; padding: .55rem .8rem; border-left: 4px solid var(--rust); border-radius: 0 12px 12px 0; background: #fbf0e0; font-weight: 600; line-height: 1.6; }
 .dining-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .15rem; }
 .tag { display: inline-flex; align-items: center; gap: .35em; padding: .1rem .7rem; border-radius: 999px; background: var(--leaf); color: var(--green); font-size: .92rem; font-weight: 700; line-height: 1.6; }
 .tag-highlight { background: var(--rust); color: #fff; }
@@ -255,6 +264,8 @@ html[lang="en"] .dish-line { grid-template-columns: 4.2em minmax(0, 1fr); }
   .facts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .75rem; padding: .5rem .8rem; }
   .facts dt { min-width: 0; overflow-wrap: anywhere; }
   .facts dd { margin: 0; font-size: 1.2rem; white-space: nowrap; }
+  .dining-info { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dining-info dd + dt { margin-top: .45rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
