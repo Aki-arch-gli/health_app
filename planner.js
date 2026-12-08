@@ -102,6 +102,14 @@ function styleAllows(style, role, id, period) {
   return true;
 }
 
+// Rice dishes are the largest group of staples, so staples are also spread by kind (rice, bread, noodles, other).
+function stapleFamily(id) {
+  if (id === 'included') return 'one-dish';
+  if (/^(rice|barley|brown-rice|millet|edamame-rice|mushroom-rice|corn-steamed-rice)/.test(id)) return 'rice';
+  if (westernStaples.has(id)) return 'bread';
+  return id === 'udon' || id === 'soba' ? 'noodle' : id;
+}
+
 function hashText(text) {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1) {
@@ -210,7 +218,8 @@ function candidatesFor({ limit, stock, excluded, noShopping, noHeat, style, genr
         found += 1;
         forThisStaple += 1;
         if (found >= perMain) break stapleLoop;
-        if (forThisStaple >= perStaple) break;
+        // A one-dish meal has only one "staple", so it gets as many sides as a main dish gets across all its staples.
+        if (forThisStaple >= (complete ? perMain : perStaple)) break;
       }
     }
   }
@@ -261,6 +270,7 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
   const usedMains = new Map();
   const usedKeys = new Set();
   const usedStaples = new Map();
+  const usedFamilies = new Map();
   const usedStyles = new Map();
   const sides = new Set();
   const groups = new Set();
@@ -281,6 +291,7 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
       + (preferFewer ? meal.missing * 5 : 0)
       + 2 * variedIngredients(meal).reduce((sum, name) => sum + (usage.get(name) ?? 0), 0)
       + (meal.staple.id === 'included' ? 0 : (usedStaples.get(meal.staple.id) ?? 0) * 5 + (recentStaples.has(meal.staple.id) ? 4 : 0))
+      + (usedFamilies.get(stapleFamily(meal.staple.id)) ?? 0) * 4 + (stapleFamily(meal.staple.id) === 'rice' ? 2 : 0)
       + (cuisineOf(meal.main.id) === 'any' ? 0 : (usedStyles.get(cuisineOf(meal.main.id)) ?? 0) * 2)
       + (hashText(mealKey(meal) + ':' + history.length + ':' + index) % 1000) / 1000 * 3
     );
@@ -293,6 +304,7 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
     usedMains.set(pick.main.id, (usedMains.get(pick.main.id) ?? 0) + 1);
     usedKeys.add(mealKey(pick));
     usedStaples.set(pick.staple.id, (usedStaples.get(pick.staple.id) ?? 0) + 1);
+    usedFamilies.set(stapleFamily(pick.staple.id), (usedFamilies.get(stapleFamily(pick.staple.id)) ?? 0) + 1);
     usedStyles.set(cuisineOf(pick.main.id), (usedStyles.get(cuisineOf(pick.main.id)) ?? 0) + 1);
     sides.add(pick.side.id);
     groups.add(pick.main.group);

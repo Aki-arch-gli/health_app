@@ -627,3 +627,21 @@ test('the genre choice is on the form, defaults to any, and has English texts', 
   assert.match(app, /genre: form\.get\('genre'\) \|\| 'all'/);
 });
 
+test('rice-family staples are not most of a plan: one-dish meals, bread and noodles take a fair share', () => {
+  assert.equal(evaluate(`
+    (() => {
+      let one = 0, rice = 0, total = 0;
+      for (const style of ['everyday', 'all']) for (const period of ['dinner', 'lunch']) for (let trial = 0; trial < 5; trial += 1) {
+        const filters = { period, count: 7, limit: 25, stock: new Set(['水']), excluded: new Set(), budget: null, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false, style };
+        const [group] = planMealPeriods(filters, prices, Array.from({ length: trial * 3 }, (_, index) => 'rice/x/' + index));
+        for (const meal of group.meals) {
+          total += 1;
+          if (meal.staple.id === 'included') one += 1;
+          else if (stapleFamily(meal.staple.id) === 'rice') rice += 1;
+        }
+      }
+      return total === 140 && one / total >= 0.12 && one / total <= 0.45 && rice / total <= 0.4;
+    })()
+  `), true);
+});
+
