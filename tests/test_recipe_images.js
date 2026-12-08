@@ -6,15 +6,17 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 // Dishes added after the photo set was made. Their photos have to be made outside this repository (the app shows
-// "Photo coming soon" until then). Delete an id from this list once its JPEG is added; an id left here is harmless.
-const awaitingPhoto = new Set();
+// "Photo coming soon" until then). The ids are listed in awaiting_photos.txt, one per line. Delete an id from that file
+// once its JPEG is added; an id left there is harmless (a photo that exists is still checked).
+const awaitingPhoto = new Set(fs.readFileSync(path.join(__dirname, 'awaiting_photos.txt'), 'utf8').split(/\r?\n/).filter(Boolean));
 
 test('every public recipe has a distinct JPEG for its recipe ID, except the dishes still awaiting a photo', () => {
   const root = path.join(__dirname, '..');
   const recipes = vm.runInNewContext(
     fs.readFileSync(path.join(root, 'recipes.js'), 'utf8') + '\nrecipes;',
   );
-  const dishes = Object.values(recipes).flat();
+  // 'included' is not a dish: it stands for the starch that a one-dish meal already contains, so it has no photo.
+  const dishes = Object.values(recipes).flat().filter(({ id }) => id !== 'included');
   assert.equal(new Set(dishes.map(({ id }) => id)).size, dishes.length);
   const known = new Set(dishes.map(({ id }) => id));
   assert.deepEqual([...awaitingPhoto].filter((id) => !known.has(id)), [], 'the awaiting list names a dish that does not exist');

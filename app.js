@@ -187,6 +187,7 @@ function currentPrefs() {
     period: form.get('period'),
     count: form.get('count'),
     style: form.get('style'),
+    genre: form.get('genre'),
     preparation: form.get('preparation'),
     budget: form.get('budget') ?? '',
     budgetBasis: form.get('budgetBasis') ?? 'all',
@@ -213,7 +214,7 @@ function applyPrefs(prefs) {
     if (field instanceof RadioNodeList) field.value = value;
     else if ([...field.options].some((option) => option.value === value)) field.value = value;
   };
-  for (const name of ['people', 'limit', 'period', 'count', 'style', 'preparation', 'shopping']) setChoice(form[name], prefs[name]);
+  for (const name of ['people', 'limit', 'period', 'count', 'style', 'genre', 'preparation', 'shopping']) setChoice(form[name], prefs[name]);
   if (typeof prefs.budget === 'string' && /^\d{1,6}$/.test(prefs.budget)) form.budget.value = prefs.budget;
   setChoice(form.budgetBasis, prefs.budgetBasis);
   if (typeof prefs.pantry === 'boolean') form.pantry.checked = prefs.pantry;
@@ -238,6 +239,7 @@ function syncBudgetFields() {
 }
 
 // ------------------------------------------------------------------- planning
+const genreNames = { wa: '和食', yo: '洋食', chu: '中華・アジア' };
 function mealFilters() {
   const form = new FormData(mealForm);
   const stock = new Set(form.getAll('stock'));
@@ -252,6 +254,7 @@ function mealFilters() {
     count: Number(form.get('count')),
     period: form.get('period') || 'dinner',
     style: form.get('style') || 'everyday',
+    genre: form.get('genre') || 'all',
     preferFewer: form.get('shopping') === 'less',
     noShopping: form.get('shopping') === 'none',
     noHeat: form.get('preparation') === 'no-heat',
@@ -284,9 +287,12 @@ function planEntries(groups) {
   );
 }
 
+// A dish that already holds the rice, noodles or bread shows no separate staple.
 function dishList(meal) {
   const list = element('dl', 'dish-list dish-gallery');
+  const oneDish = meal.staple.id === 'included';
   for (const role of ['main', 'staple', 'side']) {
+    if (role === 'staple' && oneDish) continue;
     const dish = meal[role];
     const title = dishCopy(dish, 0);
     const line = element('div', 'dish-line');
@@ -306,13 +312,14 @@ function dishList(meal) {
     // Feast dishes are marked so a "special" meal is easy to tell from the everyday ones.
     if (feastRecipes.has(dish.id)) name.append(' ', element('span', 'feast-mark', t('ごちそう')));
     description.append(photo, name);
-    line.append(element('dt', '', t(mealLabels[role])), description);
+    line.append(element('dt', '', t(role === 'main' && oneDish ? '主食と主菜' : mealLabels[role])), description);
     list.append(line);
   }
   return list;
 }
 
 function dishInstructions(dish, people) {
+  if (dish.id === 'included') return element('div');
   const block = element('div', 'instruction');
   const ingredients = dish.ingredients.map(([name, quantity, unit]) =>
     `${t(name)} ${formatQuantity(quantity * people, unit)}`,
@@ -343,7 +350,9 @@ function mealCard(meal, people, title, { stock, showExtra = false } = {}) {
   );
   const sideWeight = sideVegetableGrams(meal);
   if (sideWeight) {
-    const foodTip = element('p', 'food-tip', t('副菜に使う野菜・きのこは1人分{0}gです。', sideWeight));
+    // "mushrooms" is only named when the side dish really has some.
+    const hasMushrooms = meal.side.ingredients.some(([name]) => mushroomIngredients.has(name));
+    const foodTip = element('p', 'food-tip', t(hasMushrooms ? '副菜に使う野菜・きのこは1人分{0}gです。' : '副菜に使う野菜は1人分{0}gです。', sideWeight));
     card.append(foodTip);
   }
   const details = element('details');
@@ -387,6 +396,7 @@ function statusMessage({ groups, filters }, meals) {
     : t('{0}食分の候補を表示しています。', meals.length);
   const detail = [t('調理時間の目安 {0}分以内', limit)];
   if (filters.style === 'feast' || filters.style === 'all') detail.push(t(filters.style === 'feast' ? 'ごちそう・充実' : 'ふだんの食事とごちそう'));
+  if (genreNames[filters.genre]) detail.push(t(genreNames[filters.genre]));
   if (budget !== null) detail.push(t('1人1食 {0}円以内（{1}）', budget, basisName(budgetBasis)));
   const repeats = groups.reduce((sum, group) => sum + repeatedMainCount(group.meals), 0);
   const lines = [lead, detail.join(' · ')];

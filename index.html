@@ -83,6 +83,15 @@
             </div>
             <p class="muted small" id="style-note">「ごちそう・充実」は食材費も調理時間も多めです。朝食は、ふだんの食事のみです。</p>
           </fieldset>
+          <fieldset class="chip-group" id="genre-group">
+            <legend>料理のジャンル</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="genre" value="all" checked><span>おまかせ</span></label>
+              <label class="chip"><input type="radio" name="genre" value="wa"><span>和食</span></label>
+              <label class="chip"><input type="radio" name="genre" value="yo"><span>洋食</span></label>
+              <label class="chip"><input type="radio" name="genre" value="chu"><span>中華・アジア</span></label>
+            </div>
+          </fieldset>
           <div class="field-pair">
             <label>人数
               <select name="people"><option value="1">1人分</option><option value="2">2人分</option><option value="3">3人分</option><option value="4">4人分</option><option value="5">5人分</option><option value="6">6人分</option></select>
@@ -157,6 +166,12 @@
               <li><a href="#consult" data-support-topic="money">食費が足りないときの相談先を見る</a></li>
               <li><a href="#consult" data-support-topic="shopping">買い物に行けないときの相談先を見る</a></li>
               <li><a href="#dining">近くの外食を探す</a></li>
+              <li><a href="#consult" data-support-topic="care">高齢のご家族の食事や見守りの相談先を見る</a></li>
+            </ul>
+            <p class="muted small">地域包括支援センターは、高齢の方やご家族の介護・見守り・食事などの相談を無料で受け付ける、市区町村の窓口です。</p>
+            <ul class="help-links">
+              <li><a href="https://www.city.nishitokyo.lg.jp/kenko_hukusi/koreisyasien/chiikihoukatu.html" target="_blank" rel="noopener noreferrer">西東京市の地域包括支援センター一覧</a></li>
+              <li><a href="https://www.kaigokensaku.mhlw.go.jp/" target="_blank" rel="noopener noreferrer">お住まいの地域の地域包括支援センターを探す</a></li>
             </ul>
           </aside>
         </div>
@@ -184,6 +199,7 @@
         <div class="actions">
           <a class="button secondary" href="#dining">近くの外食を探す</a>
           <a class="quiet-link" href="#consult" data-support-topic="money">食費や食材の用意を相談する</a>
+          <a class="quiet-link" href="https://www.kaigokensaku.mhlw.go.jp/" target="_blank" rel="noopener noreferrer">地域包括支援センターを探す</a>
         </div>
       </div>
     </section>

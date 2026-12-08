@@ -119,7 +119,8 @@ test('every ingredient and unit used by a recipe has a reference price', () => {
 test('a week stays full when the filters leave fewer main dishes than days', () => {
   assert.equal(evaluate(`
     (() => {
-      const base = ${sweepFilters({ period: 'dinner', noHeat: true, limit: 10 })};
+      const base = ${sweepFilters({ period: 'dinner', noShopping: true, limit: 20 })};
+      base.stock = new Set(['水', '卵', 'きゅうり', 'トマト', '酢', '塩', 'こしょう', '油', 'ご飯', '白ごま', 'しょうゆ', '砂糖', 'みりん']);
       const [group] = planMealPeriods(base, prices, []);
       const keys = group.meals.map(mealKey);
       const distinctMains = new Set(group.candidates.map(meal => meal.main.id)).size;
@@ -272,7 +273,7 @@ test('foreign-resident support lists the Tokyo multilingual line and only offers
 
 test('the catalog is broad: many staples, mains and sides, each with a price and an English text', () => {
   const counts = JSON.parse(evaluate('JSON.stringify(Object.fromEntries(Object.entries(recipes).map(([role, list]) => [role, list.length])))'));
-  assert.ok(counts.staple >= 14 && counts.main >= 95 && counts.side >= 38, JSON.stringify(counts));
+  assert.ok(counts.staple >= 38 && counts.main >= 900 && counts.side >= 250 && counts.staple + counts.main + counts.side >= 1200, JSON.stringify(counts));
   const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
   const ids = JSON.parse(evaluate('JSON.stringify(Object.values(recipes).flat().map((dish) => dish.id))'));
   assert.equal(new Set(ids).size, ids.length, 'dish ids are unique');
@@ -288,7 +289,7 @@ test('the catalog is broad: many staples, mains and sides, each with a price and
 test('raw meat, poultry and fish dishes always say to cook them through', () => {
   const unsafe = evaluate(`
     Object.values(recipes).flat()
-      .filter((dish) => dish.ingredients.some(([name]) => /鶏|豚|牛|ひき肉|生鮭|生たら|生さば|生あじ|ぶり|真鯛|めかじき|えび|いか|ほたて|あさり/.test(name)) && !/加熱済み/.test(dish.ingredients.map(([name]) => name).join()))
+      .filter((dish) => dish.ingredients.some(([name]) => /鶏(?!がら)|豚|牛(?!乳)|ひき肉|生鮭|生たら|生さば|生あじ|ぶり|真鯛|めかじき|えび|いか|ほたて|あさり/.test(name)) && !/加熱済み/.test(dish.ingredients.map(([name]) => name).join()))
       .filter((dish) => !/中心|火が通|火を通/.test(dish.method))
       .map((dish) => dish.id).join(',')
   `);
@@ -327,7 +328,7 @@ test('a full week of dinners and of three daily meals uses a different main ever
 test('every catalog ingredient sits in a sensible food group, so shopping lists never bury fresh food under seasonings', () => {
   assert.equal(evaluate(`
     (() => {
-      const seasonings = new Set(['水', '塩', '油', 'こしょう', 'みそ', 'しょうゆ', '酢', 'ごま油', 'みりん', '砂糖', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉']);
+      const seasonings = new Set(['水', '塩', '油', 'こしょう', 'みそ', 'しょうゆ', '酢', 'ごま油', 'みりん', '砂糖', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉', '粉チーズ', 'ケチャップ', 'ウスターソース', 'マヨネーズ', 'オイスターソース', '豆板醤', 'コチュジャン', 'ナンプラー', 'コンソメ', '鶏がらスープの素', '和風だし', 'ポン酢', 'めんつゆ', '粒マスタード', 'パン粉', '梅干し']);
       const names = new Set(mealRoles.flatMap((role) => recipes[role].flatMap((dish) => dish.ingredients.map(([name]) => name))));
       const misplaced = [...names].filter((name) => (foodGroupOf(name) === '調味料・その他') !== seasonings.has(name));
       const meals = [{staple: recipes.staple[0], main: recipes.main[0], side: recipes.side[0]}];
@@ -406,7 +407,7 @@ test('saved meals load at start-up, including ones with a cooked record, and unk
 test('every seasoning in a recipe is used in its steps, and a seasoning named in the steps is listed', () => {
   assert.equal(evaluate(`
     (() => {
-      const seasonings = ['しょうゆ', 'みそ', 'ごま油', '酢', '塩', 'こしょう', '砂糖', 'みりん', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉'];
+      const seasonings = ['しょうゆ', 'みそ', 'ごま油', '酢', '塩', 'こしょう', '砂糖', 'みりん', '白ごま', 'カレー粉', '酒', 'オリーブ油', 'ドライハーブ', '片栗粉', '小麦粉', '粉チーズ', 'ケチャップ', 'ウスターソース', 'マヨネーズ', 'オイスターソース', '豆板醤', 'コチュジャン', 'ナンプラー', 'コンソメ', '鶏がらスープの素', '和風だし', 'ポン酢', 'めんつゆ', '粒マスタード', 'パン粉', 'バター'];
       const problems = [];
       for (const role of mealRoles) {
         for (const dish of recipes[role]) {
@@ -414,13 +415,15 @@ test('every seasoning in a recipe is used in its steps, and a seasoning named in
           const steps = dish.method.replaceAll('油揚げ', '');
           // Olive oil is its own seasoning; plain oil is only checked where the steps name it on its own.
           const plainOilSteps = steps.replaceAll('オリーブ油', '');
+          // Ponzu holds vinegar, so plain vinegar is only checked where the steps name it on its own.
+          const plainVinegarSteps = steps.replaceAll('ポン酢', '');
           for (const name of names.filter((item) => seasonings.includes(item) || item === '油')) {
             const used = steps.includes(name) || steps.includes('調味料') || (name === '油' && /炒|焼|熱/.test(steps));
             if (!used) problems.push(dish.id + ' lists ' + name + ' but the steps never use it');
           }
           for (const name of [...seasonings, '油']) {
             const covered = names.includes(name) || (name === '油' && names.includes('ごま油'));
-            if ((name === '油' ? plainOilSteps : steps).includes(name) && !covered) problems.push(dish.id + ' uses ' + name + ' in the steps but does not list it');
+            if ((name === '油' ? plainOilSteps : name === '酢' ? plainVinegarSteps : steps).includes(name) && !covered) problems.push(dish.id + ' uses ' + name + ' in the steps but does not list it');
           }
         }
       }
@@ -506,3 +509,121 @@ test('the style choice is on the form, defaults to everyday meals, and has an En
   assert.match(app, /style: form\.get\('style'\) \|\| 'everyday'/);
   for (const text of ['ふだんの食事とごちそう', 'ごちそう', '写真は準備中']) assert.ok(english.includes(JSON.stringify(text) + ':'), text);
 });
+
+// ------------------------------------------------------------ one-dish meals, genres, variety
+test('a dish that holds its own starch is planned with no separate staple, and no other dish is', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = { limit: 40, stock: new Set(['水']), excluded: new Set() };
+      const meals = ['breakfast', 'lunch', 'dinner'].flatMap((period) => candidatesFor({ ...base, period, variant: 3 }));
+      const complete = meals.filter((meal) => completeMeals.has(meal.main.id));
+      const separate = meals.filter((meal) => !completeMeals.has(meal.main.id));
+      const dishes = recipes.main.filter((dish) => completeMeals.has(dish.id));
+      return completeMeals.size >= 200 && dishes.length === completeMeals.size
+        && complete.length > 100 && complete.every((meal) => meal.staple.id === 'included' && meal.minutes === meal.main.minutes + meal.side.minutes)
+        && separate.length > 100 && separate.every((meal) => meal.staple.id !== 'included');
+    })()
+  `), true);
+});
+
+test('the catalog has well over a thousand dishes in Japanese, Western, Chinese, Korean and Asian styles, all priced', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const all = mealRoles.flatMap((role) => recipes[role]).filter((dish) => dish.id !== 'included');
+      const styles = new Set(all.map((dish) => cuisineOf(dish.id)));
+      const names = new Set(all.map((dish) => dish.title));
+      const hasTitle = (word) => all.some((dish) => dish.title.includes(word));
+      return all.length >= 1000 && names.size === all.length && ['wa', 'yo', 'chu', 'kr', 'eth', 'any'].every((style) => styles.has(style))
+        && ['チャーハン', 'ハンバーグ', 'パスタ', 'カレー', 'オムライス', '餃子', 'ピザトースト'].every(hasTitle);
+    })()
+  `), true);
+});
+
+test('the genre choice keeps a Japanese, Western or Chinese/Asian meal, with neutral dishes allowed everywhere', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = { limit: 40, stock: new Set(['水']), excluded: new Set(), period: 'dinner' };
+      const allowed = { wa: ['wa', 'any'], yo: ['yo', 'any'], chu: ['chu', 'kr', 'eth', 'any'] };
+      return Object.entries(allowed).every(([genre, styles]) => {
+        const meals = candidatesFor({ ...base, genre });
+        return meals.length > 200 && new Set(meals.map((meal) => meal.main.id)).size > 40
+          && meals.every((meal) => mealRoles.every((role) => styles.includes(cuisineOf(meal[role].id))));
+      });
+    })()
+  `), true);
+});
+
+test('a one-dish meal never gets a side of another regional style, and bread never goes with a Japanese main', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const base = { limit: 40, stock: new Set(['水']), excluded: new Set() };
+      const meals = ['breakfast', 'lunch', 'dinner'].flatMap((period) => [0, 1].flatMap((variant) => candidatesFor({ ...base, period, variant })));
+      const fits = { wa: ['wa', 'any'], yo: ['yo', 'any'], chu: ['chu', 'kr', 'any'], kr: ['kr', 'chu', 'any'], eth: ['eth', 'any'] };
+      const sidesMatch = meals.filter((meal) => completeMeals.has(meal.main.id) && fits[cuisineOf(meal.main.id)])
+        .every((meal) => fits[cuisineOf(meal.main.id)].includes(cuisineOf(meal.side.id)));
+      const breadWithJapanese = meals.some((meal) => westernStaples.has(meal.staple.id) && cuisineOf(meal.main.id) === 'wa');
+      const misoWithBread = meals.some((meal) => soupDishes.has(meal.side.id) && cuisineOf(meal.side.id) === 'wa' && westernStaples.has(meal.staple.id));
+      return meals.length > 500 && sidesMatch && !breadWithJapanese && !misoWithBread;
+    })()
+  `), true);
+});
+
+test('meals are not always rice: a week of dinners and lunches uses several different staples and one-dish meals', () => {
+  assert.equal(evaluate(`
+    (() => {
+      let worst = Infinity;
+      for (const style of ['everyday', 'all']) for (const period of ['dinner', 'lunch']) for (let trial = 0; trial < 4; trial += 1) {
+        const filters = { period, count: 7, limit: 25, stock: new Set(['水']), excluded: new Set(), budget: null, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false, style };
+        const history = Array.from({ length: trial * 3 }, (_, index) => 'rice/x/' + index);
+        const [group] = planMealPeriods(filters, prices, history);
+        const staples = new Set(group.meals.map((meal) => meal.staple.id));
+        const plainRice = group.meals.filter((meal) => meal.staple.id === 'rice').length;
+        worst = Math.min(worst, staples.size - (plainRice > 3 ? 3 : 0));
+      }
+      return worst >= 3;
+    })()
+  `), true);
+});
+
+test('choosing meals stays quick with a catalog of over a thousand dishes', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const start = Date.now();
+      const meals = candidatesFor({ limit: 40, stock: new Set(['水']), excluded: new Set(), period: 'dinner', style: 'all' });
+      const planned = planMealPeriods({ period: 'day', count: 7, limit: 25, stock: new Set(['水']), excluded: new Set(), budget: 400, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false }, prices, []);
+      return meals.length < 20000 && planned.every((group) => group.meals.length === 7) && Date.now() - start < 6000;
+    })()
+  `), true);
+});
+
+test('the side dish note says "mushrooms" only for a side that has some', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /mushroomIngredients\.has\(name\)/);
+  assert.match(app, /'副菜に使う野菜・きのこは1人分\{0\}gです。' : '副菜に使う野菜は1人分\{0\}gです。'/);
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  assert.ok(english.includes('"副菜に使う野菜は1人分{0}gです。":'));
+  assert.equal(evaluate(`
+    (() => {
+      const mushroomSides = recipes.side.filter((dish) => dish.ingredients.some(([name]) => mushroomIngredients.has(name)));
+      const plainSides = recipes.side.filter((dish) => !dish.ingredients.some(([name]) => mushroomIngredients.has(name)));
+      return mushroomSides.length > 10 && plainSides.length > 100 && ['しめじ', 'えのき', 'まいたけ', 'しいたけ'].every((name) => mushroomIngredients.has(name));
+    })()
+  `), true);
+});
+
+test('the genre choice is on the form, defaults to any, and has English texts', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const group = html.slice(html.indexOf('<fieldset class="chip-group" id="genre-group">'), html.indexOf('</fieldset>', html.indexOf('id="genre-group"')));
+  for (const value of ['all', 'wa', 'yo', 'chu']) assert.match(group, new RegExp('name="genre" value="' + value + '"'));
+  assert.match(group, /name="genre" value="all" checked/);
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  const staticEnd = english.indexOf('const languageChoice');
+  for (const text of ['料理のジャンル', 'おまかせ', '和食', '洋食', '中華・アジア']) {
+    const at = english.indexOf(JSON.stringify(text) + ':');
+    assert.ok(at > 0 && at < staticEnd, text);
+  }
+  assert.ok(english.includes('"主食と主菜":'));
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /genre: form\.get\('genre'\) \|\| 'all'/);
+});
+
