@@ -512,12 +512,17 @@ function planCard(meal, group, day, title, filters) {
     const swap = action(t(label), () => {
       const replacement = selectMeals(swapChoices(group.meals[day], role, filters, ingredientPrices, group.period), 1, history, true)[0];
       if (!replacement) return;
+      // Only this card is redrawn, and the button that was pressed stays where it is on the screen: the photos change in place.
+      const pressedAt = swap.getBoundingClientRect().top;
       group.meals[day] = replacement;
       checkedItems.clear();
       remember([replacement]);
-      renderPlan();
-      byId(swapId)?.focus();
+      const next = refreshDay(day, group.period);
       byId('meal-status').textContent = t(done, dishCopy(replacement[role], 0));
+      const target = byId(swapId) || next?.querySelector('.actions button');
+      target?.focus({ preventScroll: true });
+      const moved = target ? target.getBoundingClientRect().top - pressedAt : 0;
+      if (moved) window.scrollBy(0, moved);
     });
     swap.id = swapId;
     buttons.append(swap);
@@ -596,7 +601,7 @@ function costLines(meals, people, stock) {
 function renderPlan() {
   if (!activePlan) return;
   const { groups, filters } = activePlan;
-  const { people, count, stock } = filters;
+  const { count } = filters;
   const entries = planEntries(groups);
   const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
   const status = byId('meal-status');
@@ -607,12 +612,39 @@ function renderPlan() {
   byId('week-tools').hidden = !(count > 1 && entries.length > 1);
   syncDayToggle();
   byId('menu-actions').hidden = !meals.length;
+  syncDiscover(groups, meals);
+  renderBuying(meals, filters);
+}
+
+function syncDiscover(groups, meals) {
   const noOther = !groups.some((group) => {
     const visible = new Set(group.meals.map(mealKey));
     return group.candidates.some((meal) => !visible.has(mealKey(meal)));
   });
   byId('discover').disabled = noOther;
   byId('discover-note').hidden = !noOther || !meals.length;
+}
+
+// After one dish was swapped: redraw only what that changed (the card, the day's summary and total, the shopping list)
+// and leave every other part of the page as it is, so nothing flickers and the page does not move.
+function refreshDay(day, period) {
+  const { groups, filters } = activePlan;
+  const entries = planEntries(groups);
+  const live = byId('menus').children[day];
+  const fresh = dayPanel(entries[day], day, filters);
+  const swapped = fresh.querySelector(`[data-period="${period}"]`);
+  for (const [old, next] of [[live.querySelector(`[data-period="${period}"]`), swapped],
+    ...['.day-total', '.day-dishes', '.day-cost'].map((selector) => [live.querySelector(selector), fresh.querySelector(selector)])]) {
+    if (old && next) old.replaceWith(next);
+  }
+  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
+  syncDiscover(groups, meals);
+  renderBuying(meals, filters);
+  return swapped;
+}
+
+function renderBuying(meals, filters) {
+  const { people, stock } = filters;
   const list = byId('buying-list');
   list.replaceChildren();
   if (!meals.length) return;

@@ -714,3 +714,23 @@ test('the page offers both swap buttons, with English texts', () => {
   for (const text of ['主食を替える', '主食を「{0}」に替えました。', '副菜を替える', '副菜を「{0}」に替えました。']) assert.ok(english.includes(JSON.stringify(text) + ':'), text);
 });
 
+test('a swap redraws only its own card and keeps the pressed button where it was, so the page does not jump', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const start = app.indexOf('const swap = action(');
+  const handler = app.slice(start, app.indexOf('swap.id = swapId;', start));
+  assert.ok(start > 0 && handler.length > 100);
+  // not the whole list: renderPlan would rebuild every day and every photo
+  assert.doesNotMatch(handler, /renderPlan\(/);
+  assert.match(handler, /refreshDay\(day, group\.period\)/);
+  // the position of the pressed button is read before the change and restored afterwards; focus must not scroll by itself
+  assert.match(handler, /swap\.getBoundingClientRect\(\)\.top/);
+  assert.match(handler, /focus\(\{ preventScroll: true \}\)/);
+  assert.match(handler, /window\.scrollBy\(0, moved\)/);
+  // only the swapped card, the day's summary lines and the shopping list are replaced
+  const refresh = app.slice(app.indexOf('function refreshDay('), app.indexOf('function renderBuying('));
+  assert.doesNotMatch(refresh, /replaceChildren\(/);
+  assert.match(refresh, /\[data-period="\$\{period\}"\]/);
+  assert.match(refresh, /'\.day-total', '\.day-dishes', '\.day-cost'/);
+  assert.match(refresh, /renderBuying\(meals, filters\)/);
+});
+
