@@ -503,19 +503,21 @@ function planCard(meal, group, day, title, filters) {
   card.dataset.period = group.period;
   const buttons = element('div', 'actions');
   const key = mealKey(meal);
-  const otherSides = group.candidates.filter((candidate) =>
-    candidate.main.id === meal.main.id && candidate.staple.id === meal.staple.id && candidate.side.id !== meal.side.id,
-  );
-  if (otherSides.length) {
-    const swapId = 'swap-' + group.period + '-' + day;
-    const swap = action(t('副菜を替える'), () => {
-      const replacement = selectMeals(otherSides, 1, history, true)[0];
+  // The staple and the side can each be changed on their own (a one-dish meal has no separate staple). The new dish is
+  // chosen among those that still fit the plan's time, budget and food choices and go with the rest of the meal.
+  const swaps = [['staple', '主食を替える', '主食を「{0}」に替えました。'], ['side', '副菜を替える', '副菜を「{0}」に替えました。']];
+  for (const [role, label, done] of swaps) {
+    if (!swapChoices(meal, role, filters, ingredientPrices, group.period).length) continue;
+    const swapId = `swap-${role}-${group.period}-${day}`;
+    const swap = action(t(label), () => {
+      const replacement = selectMeals(swapChoices(group.meals[day], role, filters, ingredientPrices, group.period), 1, history, true)[0];
+      if (!replacement) return;
       group.meals[day] = replacement;
       checkedItems.clear();
       remember([replacement]);
       renderPlan();
       byId(swapId)?.focus();
-      byId('meal-status').textContent = t('副菜を「{0}」に替えました。', dishCopy(replacement.side, 0));
+      byId('meal-status').textContent = t(done, dishCopy(replacement[role], 0));
     });
     swap.id = swapId;
     buttons.append(swap);

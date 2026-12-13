@@ -412,6 +412,8 @@ Object.assign(englishText, {
   "条件に合う夕食を{0}日分表示しました。主菜が重ならない候補を選んでいます。": "Found {0} dinners with different main dishes.",
   "今夜の献立": "Tonight’s meal",
   "{0}日目の夕食": "Dinner · Day {0}",
+  "主食を替える": "Change the staple",
+  "主食を「{0}」に替えました。": "Staple changed to {0}.",
   "副菜を替える": "Change the side",
   "副菜を「{0}」に替えました。": "Side changed to {0}.",
   "買い物や食事の用意を相談する": "Get help with shopping or cooking",

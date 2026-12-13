@@ -226,6 +226,34 @@ function candidatesFor({ limit, stock, excluded, noShopping, noHeat, style, genr
   return candidates;
 }
 
+// The meals that keep the main dish and one of the other two dishes and change the remaining one, for the "change the
+// staple / change the side" buttons. Each follows the plan's own filters, so the new meal still fits the time limit, the
+// budget and the food choices, and it pairs well. `role` is 'staple' or 'side'. A staple of the same kind as the
+// current one (bread for bread) is only offered when nothing of another kind fits, since the change is asked for
+// when the pairing felt wrong.
+function swapChoices(meal, role, filters, prices, period) {
+  if (role === 'staple' && meal.staple.id === 'included') return [];
+  const { limit, stock, budget = null, budgetBasis = 'all' } = filters;
+  const budgeted = budget !== null && budget !== undefined && Boolean(prices);
+  const costOf = costTable(prices ?? {}, budgetBasis === 'extra' ? stock : emptyStock);
+  const choices = [];
+  for (const dish of dishPools({ ...filters, period })[role]) {
+    if (dish.id === meal[role].id || dish.id === 'included') continue;
+    const next = { staple: meal.staple, main: meal.main, side: meal.side, [role]: dish };
+    next.minutes = next.staple.minutes + next.main.minutes + next.side.minutes;
+    if (next.minutes > limit || !pairsWell(next.staple, next.main, next.side) || sharesFood(next.main, next.side)) continue;
+    if (budgeted) {
+      const parts = [next.staple, next.main, next.side].map(costOf);
+      if (parts.includes(null) || roundedCost(parts.reduce((sum, part) => sum + part, 0)) > budget) continue;
+    }
+    next.missing = new Set(groceryItems([next], 1, stock).map(({ name }) => name)).size;
+    choices.push(next);
+  }
+  if (role !== 'staple') return choices;
+  const another = choices.filter((choice) => stapleFamily(choice.staple.id) !== stapleFamily(meal.staple.id));
+  return another.length ? another : choices;
+}
+
 // The lowest cost of any meal the filters allow (null when there is none), ignoring the budget. It is only used to
 // tell the person how low a budget could still work, so it looks for the cheapest valid pairing of each main dish.
 function cheapestMealCost(filters, prices) {

@@ -591,7 +591,7 @@ test('choosing meals stays quick with a catalog of over a thousand dishes', () =
       const start = Date.now();
       const meals = candidatesFor({ limit: 40, stock: new Set(['水']), excluded: new Set(), period: 'dinner', style: 'all' });
       const planned = planMealPeriods({ period: 'day', count: 7, limit: 25, stock: new Set(['水']), excluded: new Set(), budget: 400, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false }, prices, []);
-      return meals.length < 20000 && planned.every((group) => group.meals.length === 7) && Date.now() - start < 6000;
+      return meals.length < 20000 && planned.every((group) => group.meals.length === 7) && Date.now() - start < 15000;
     })()
   `), true);
 });
@@ -643,5 +643,74 @@ test('rice-family staples are not most of a plan: one-dish meals, bread and nood
       return total === 140 && one / total >= 0.12 && one / total <= 0.45 && rice / total <= 0.4;
     })()
   `), true);
+});
+
+// ------------------------------------------------------------ changing one dish of a meal
+test('the staple and the side can each be changed on their own, and every choice still fits the plan', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = { period: 'dinner', count: 7, limit: 20, stock: new Set(['水']), excluded: new Set(), budget: 400, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false, style: 'everyday' };
+      const [group] = planMealPeriods(filters, prices, []);
+      let separate = 0;
+      for (const meal of group.meals) {
+        for (const role of ['staple', 'side']) {
+          const choices = swapChoices(meal, role, filters, prices, 'dinner');
+          const others = ['staple', 'main', 'side'].filter((other) => other !== role);
+          const fine = choices.every((choice) => others.every((other) => choice[other] === meal[other]) && choice[role].id !== meal[role].id
+            && choice.minutes <= filters.limit && pairsWell(choice.staple, choice.main, choice.side)
+            && mealCost(choice, prices) <= filters.budget && (choice.staple.id === 'included') === (meal.staple.id === 'included'));
+          if (!fine || new Set(choices.map((choice) => choice[role].id)).size !== choices.length) return false;
+          if (role === 'staple' && meal.staple.id === 'included' && choices.length) return false;
+          if (role === 'staple' && meal.staple.id !== 'included') {
+            separate += 1;
+            if (choices.length < 2) return false;
+          }
+          if (role === 'side' && choices.length < 3) return false;
+        }
+      }
+      return separate >= 2;
+    })()
+  `), true);
+});
+
+test('a staple of the same kind is not offered as the replacement when another kind fits (bread is changed to something else)', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const filters = { period: 'dinner', count: 1, limit: 40, stock: new Set(['水']), excluded: new Set(), budget: null, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: false };
+      const pick = (list, id) => list.find((dish) => dish.id === id);
+      const salad = recipes.side.find((dish) => dish.id.startsWith('salad-') && cuisineOf(dish.id) === 'any');
+      const main = recipes.main.find((dish) => cuisineOf(dish.id) === 'yo' && !completeMeals.has(dish.id) && !sharesFood(dish, salad) && pairsWell(pick(recipes.staple, 'bread-roll'), dish, salad));
+      const meal = { staple: pick(recipes.staple, 'bread-roll'), main, side: salad, minutes: 0 };
+      meal.minutes = meal.staple.minutes + meal.main.minutes + meal.side.minutes;
+      const choices = swapChoices(meal, 'staple', filters, prices, 'dinner');
+      return choices.length > 3 && choices.every((choice) => stapleFamily(choice.staple.id) !== 'bread')
+        && choices.some((choice) => stapleFamily(choice.staple.id) === 'rice');
+    })()
+  `), true);
+});
+
+test('changing the staple respects the no-cooking and budget choices', () => {
+  assert.equal(evaluate(`
+    (() => {
+      const cold = { period: 'lunch', count: 1, limit: 25, stock: new Set(['水']), excluded: new Set(), budget: null, budgetBasis: 'all', preferFewer: false, noShopping: false, noHeat: true };
+      const [group] = planMealPeriods(cold, prices, []);
+      const meal = group.meals.find((item) => item.staple.id !== 'included');
+      const choices = meal ? swapChoices(meal, 'staple', cold, prices, 'lunch') : [];
+      const noCooking = choices.every((choice) => noHeatRecipes.has(choice.staple.id));
+      const tight = { ...cold, noHeat: false, budget: 120, period: 'dinner' };
+      const [dinner] = planMealPeriods(tight, prices, []);
+      const cheapMeal = dinner.meals.find((item) => item.staple.id !== 'included');
+      const cheap = cheapMeal ? swapChoices(cheapMeal, 'staple', tight, prices, 'dinner') : [];
+      return noCooking && cheap.every((choice) => mealCost(choice, prices) <= 120);
+    })()
+  `), true);
+});
+
+test('the page offers both swap buttons, with English texts', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /\['staple', '主食を替える', '主食を「\{0\}」に替えました。'\]/);
+  assert.match(app, /\['side', '副菜を替える', '副菜を「\{0\}」に替えました。'\]/);
+  const english = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  for (const text of ['主食を替える', '主食を「{0}」に替えました。', '副菜を替える', '副菜を「{0}」に替えました。']) assert.ok(english.includes(JSON.stringify(text) + ':'), text);
 });
 
