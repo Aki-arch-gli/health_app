@@ -35,6 +35,10 @@
       </label>
     </div>
   </header>
+  <div id="start-failed" class="wrap start-failed" role="alert" hidden>
+    <p>うまく表示できませんでした。お使いのブラウザー（Chrome など）が古い可能性があります。ブラウザーを最新にするか、別のブラウザーで開いてみてください。</p>
+    <p lang="en">The page could not start. Your browser may be out of date. Please update it, or open this page in another browser.</p>
+  </div>
   <main id="main" class="wrap">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
@@ -331,5 +335,11 @@
   <section id="print-sheet" aria-label="印刷用献立カード"></section>
   <footer class="site-footer"><div class="wrap footer-inner"><span>暮らしの食卓</span><a href="#main">ページの先頭へ ↑</a></div></footer>
   <noscript><p class="wrap">献立を作成するには、ブラウザーでJavaScriptを有効にしてください。</p></noscript>
+  <script>
+    // If the page's own scripts stop part-way (for example in a very old browser), say so instead of leaving an empty page.
+    document.addEventListener('DOMContentLoaded', function () {
+      if (!window.kurashiStarted) document.getElementById('start-failed').hidden = false;
+    });
+  </script>
 </body>
 </html>

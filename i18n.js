@@ -346,12 +346,16 @@ try {
 const sharedLanguage = new URLSearchParams(location.search).get('lang');
 if (['ja', 'en'].includes(sharedLanguage)) siteLanguage = sharedLanguage;
 
+// This site is written so that older Android browsers can open it: no "?.", "??", Object.hasOwn, replaceChildren,
+// flat/flatMap or Object.fromEntries anywhere (tests/test_old_browsers.js checks this).
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
 function t(text, ...values) {
-  const translated = siteLanguage === 'en' && Object.hasOwn(englishText, text) ? englishText[text] : text;
+  const translated = siteLanguage === 'en' && hasOwn(englishText, text) ? englishText[text] : text;
   // "{0?meal:meals}" picks the singular form when value 0 is exactly 1.
   return translated
     .replace(/\{(\d+)\?([^:{}]*):([^{}]*)\}/g, (_, index, one, many) => (Number(values[index]) === 1 ? one : many))
-    .replace(/\{(\d+)\}/g, (placeholder, index) => values[index] ?? placeholder);
+    .replace(/\{(\d+)\}/g, (placeholder, index) => (values[index] === undefined || values[index] === null ? placeholder : values[index]));
 }
 
 const staticText = [];
@@ -359,7 +363,7 @@ const walker = document.createTreeWalker(document.documentElement, NodeFilter.SH
 while (walker.nextNode()) {
   const node = walker.currentNode;
   const original = node.data.trim();
-  if (!original || !Object.hasOwn(englishText, original)) continue;
+  if (!original || !hasOwn(englishText, original)) continue;
   staticText.push([node, original, node.data.match(/^\s*/)[0], node.data.match(/\s*$/)[0]]);
 }
 
@@ -367,7 +371,7 @@ const staticAttributes = [];
 for (const attribute of ['aria-label', 'placeholder', 'alt', 'content']) {
   for (const node of document.querySelectorAll('[' + attribute + ']')) {
     const original = node.getAttribute(attribute);
-    if (Object.hasOwn(englishText, original)) staticAttributes.push([node, attribute, original]);
+    if (hasOwn(englishText, original)) staticAttributes.push([node, attribute, original]);
   }
 }
 
@@ -1881,7 +1885,9 @@ Object.assign(englishText, {
 // generated:end
 
 function dishCopy(dish, index) {
-  return (siteLanguage === 'en' ? englishDishes[dish.id]?.[index] : undefined) ?? (index === 0 ? dish.title : dish.method);
+  const english = siteLanguage === 'en' ? englishDishes[dish.id] : undefined;
+  const text = english ? english[index] : undefined;
+  return text === undefined || text === null ? (index === 0 ? dish.title : dish.method) : text;
 }
 
 Object.assign(englishText, {

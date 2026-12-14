@@ -5,9 +5,14 @@ const favoriteStorage = 'kurashi-favorites-v1';
 const prefsStorage = 'kurashi-prefs-v1';
 // Defined before loadFavorites() runs below: saved meals with a cooked list are checked against it.
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-const allFoods = [...new Set(Object.values(recipes).flatMap((group) =>
-  group.flatMap((dish) => dish.ingredients.map(([name]) => name)),
-))].sort((a, b) => a.localeCompare(b, 'ja'));
+// (This file avoids ?., ??, flat/flatMap, Object.fromEntries, Object.hasOwn and replaceChildren, which older Android browsers lack.)
+const allFoods = (() => {
+  const names = new Set();
+  for (const group of Object.values(recipes)) {
+    for (const dish of group) for (const [name] of dish.ingredients) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'ja'));
+})();
 
 let activePlan;
 let history = [];
@@ -26,6 +31,17 @@ function element(tag, className, content) {
   if (className) node.className = className;
   if (content !== undefined) node.textContent = content;
   return node;
+}
+
+// Focuses a node that may not exist (written out because "?." is not understood by older Android browsers).
+function focusNode(node, options) {
+  if (node) node.focus(options);
+}
+
+// Empties a node and fills it with new children (replaceChildren is not available in older Android browsers).
+function setChildren(node, ...items) {
+  node.textContent = '';
+  node.append(...items);
 }
 
 function link(href, text, className = '') {
@@ -60,17 +76,19 @@ function openPanel(id, topic) {
 }
 
 function foodGroupList(name, foods) {
-  return foodGroupTitles.flatMap((title) => {
+  const groups = [];
+  for (const title of foodGroupTitles) {
     const members = foods.filter((food) => foodGroupOf(food) === title)
       .sort((a, b) => t(a).localeCompare(t(b), siteLanguage));
-    if (!members.length) return [];
+    if (!members.length) continue;
     const group = element('div', 'food-group');
     const grid = element('div', 'option-grid');
     grid.append(...members.map((food) => checkbox(name, food, t(food))));
     group.append(element('p', 'food-group-title', t(title)), grid);
     group.dataset.title = title;
-    return [group];
-  });
+    groups.push(group);
+  }
+  return groups;
 }
 
 // The two food lists are folded away; their headings say how many foods are chosen.
@@ -95,7 +113,7 @@ function filterFoodOptions() {
 // ---------------------------------------------------------------- saved meals
 // Older saves hold only {key, people}; the new optional fields are filled in when read.
 function cleanFavorite(item) {
-  if (typeof item?.key !== 'string' || !Number.isInteger(item.people) || item.people < 1 || item.people > 6) return null;
+  if (!item || typeof item.key !== 'string' || !Number.isInteger(item.people) || item.people < 1 || item.people > 6) return null;
   const cooked = Array.isArray(item.cooked)
     ? [...new Set(item.cooked.filter((day) => typeof day === 'string' && dayPattern.test(day)))].sort().slice(-30)
     : [];
@@ -110,7 +128,7 @@ function cleanFavorite(item) {
 
 function loadFavorites() {
   try {
-    const items = JSON.parse(localStorage.getItem(favoriteStorage) ?? '[]');
+    const items = JSON.parse(localStorage.getItem(favoriteStorage) || '[]');
     if (!Array.isArray(items)) return [];
     const seen = new Set();
     return items.map(cleanFavorite).filter((item) => {
@@ -143,9 +161,10 @@ function findFavorite(key, people) {
 function restoreMeal(key) {
   const ids = key.split('/');
   if (ids.length !== mealRoles.length) return null;
-  const meal = Object.fromEntries(mealRoles.map((role, index) =>
-    [role, recipes[role].find((dish) => dish.id === ids[index])],
-  ));
+  const meal = {};
+  mealRoles.forEach((role, index) => {
+    meal[role] = recipes[role].find((dish) => dish.id === ids[index]);
+  });
   if (mealRoles.some((role) => !meal[role])) return null;
   meal.minutes = mealRoles.reduce((sum, role) => sum + meal[role].minutes, 0);
   return meal;
@@ -172,7 +191,7 @@ function remember(meals) {
 // ----------------------------------------------------- conditions kept on this device
 function readPrefs() {
   try {
-    const prefs = JSON.parse(localStorage.getItem(prefsStorage) ?? 'null');
+    const prefs = JSON.parse(localStorage.getItem(prefsStorage) || 'null');
     return prefs && typeof prefs === 'object' && !Array.isArray(prefs) ? prefs : null;
   } catch {
     return null;
@@ -189,8 +208,8 @@ function currentPrefs() {
     style: form.get('style'),
     genre: form.get('genre'),
     preparation: form.get('preparation'),
-    budget: form.get('budget') ?? '',
-    budgetBasis: form.get('budgetBasis') ?? 'all',
+    budget: form.get('budget') || '',
+    budgetBasis: form.get('budgetBasis') || 'all',
     shopping: form.get('shopping'),
     pantry: form.has('pantry'),
     stock: form.getAll('stock'),
@@ -222,11 +241,13 @@ function applyPrefs(prefs) {
     const chosen = new Set(Array.isArray(values) ? values.filter((value) => typeof value === 'string') : []);
     for (const input of mealForm.querySelectorAll(`[name="${name}"]`)) input.checked = chosen.has(input.value);
   }
-  if (prefs.preparation === 'no-heat' || prefs.stock?.length || prefs.exclude?.length || (prefs.shopping && prefs.shopping !== 'any')) {
+  const hasStock = Boolean(prefs.stock && prefs.stock.length);
+  const hasExclude = Boolean(prefs.exclude && prefs.exclude.length);
+  if (prefs.preparation === 'no-heat' || hasStock || hasExclude || (prefs.shopping && prefs.shopping !== 'any')) {
     byId('stock-settings').open = true;
   }
-  if (prefs.stock?.length) byId('stock-foods').open = true;
-  if (prefs.exclude?.length) byId('exclude-foods').open = true;
+  if (hasStock) byId('stock-foods').open = true;
+  if (hasExclude) byId('exclude-foods').open = true;
   syncFoodCounts();
 }
 
@@ -269,7 +290,7 @@ function planMeals(discover = false) {
   activePlan = { groups, filters };
   checkedItems = new Set();
   openDays = new Set([0]);
-  remember(groups.flatMap((group) => group.meals));
+  remember([].concat(...groups.map((group) => group.meals)));
   if (!discover) savePrefs();
   renderPlan();
 }
@@ -421,7 +442,7 @@ function applyRelax({ type, value }) {
     byId(type === 'excluded' ? 'exclude-foods' : 'stock-foods').open = true;
     const target = byId(type === 'excluded' ? 'exclude-fieldset' : 'stock-fieldset');
     target.scrollIntoView({ block: 'center' });
-    target.querySelector('input')?.focus();
+    focusNode(target.querySelector('input'));
     byId('meal-status').textContent = t(type === 'excluded'
       ? '使わない食材を見直してから「この条件で探す」を押してください。'
       : '家にある食材を選んでから「この条件で探す」を押してください。');
@@ -440,7 +461,7 @@ function applyRelax({ type, value }) {
 
 function renderRecovery(groups, filters, meals) {
   const recovery = byId('meal-recovery');
-  recovery.replaceChildren();
+  setChildren(recovery);
   const { budget, budgetBasis, noHeat, noShopping, count } = filters;
   const short = groups.filter((group) => group.meals.length < count);
   if (short.length) {
@@ -519,8 +540,8 @@ function planCard(meal, group, day, title, filters) {
       remember([replacement]);
       const next = refreshDay(day, group.period);
       byId('meal-status').textContent = t(done, dishCopy(replacement[role], 0));
-      const target = byId(swapId) || next?.querySelector('.actions button');
-      target?.focus({ preventScroll: true });
+      const target = byId(swapId) || (next ? next.querySelector('.actions button') : null);
+      focusNode(target, { preventScroll: true });
       const moved = target ? target.getBoundingClientRect().top - pressedAt : 0;
       if (moved) window.scrollBy(0, moved);
     });
@@ -603,12 +624,12 @@ function renderPlan() {
   const { groups, filters } = activePlan;
   const { count } = filters;
   const entries = planEntries(groups);
-  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
+  const meals = [].concat(...entries).map((entry) => entry.meal).filter(Boolean);
   const status = byId('meal-status');
   status.textContent = statusMessage(activePlan, meals);
   status.classList.toggle('empty', !meals.length);
   renderRecovery(groups, filters, meals);
-  byId('menus').replaceChildren(...entries.map((dayEntries, day) => dayPanel(dayEntries, day, filters)));
+  setChildren(byId('menus'), ...entries.map((dayEntries, day) => dayPanel(dayEntries, day, filters)));
   byId('week-tools').hidden = !(count > 1 && entries.length > 1);
   syncDayToggle();
   byId('menu-actions').hidden = !meals.length;
@@ -637,7 +658,7 @@ function refreshDay(day, period) {
     ...['.day-total', '.day-dishes', '.day-cost'].map((selector) => [live.querySelector(selector), fresh.querySelector(selector)])]) {
     if (old && next) old.replaceWith(next);
   }
-  const meals = entries.flat().map((entry) => entry.meal).filter(Boolean);
+  const meals = [].concat(...entries).map((entry) => entry.meal).filter(Boolean);
   syncDiscover(groups, meals);
   renderBuying(meals, filters);
   return swapped;
@@ -646,7 +667,7 @@ function refreshDay(day, period) {
 function renderBuying(meals, filters) {
   const { people, stock } = filters;
   const list = byId('buying-list');
-  list.replaceChildren();
+  setChildren(list);
   if (!meals.length) return;
   const panel = element('div', 'panel groceries');
   panel.append(element('h3', '', t('買い足すもの')));
@@ -674,7 +695,10 @@ function renderBuying(meals, filters) {
 function savedItems() {
   const items = favorites.map((item) => ({ item, meal: restoreMeal(item.key) })).filter(({ meal }) => meal);
   if (byId('saved-sort').value === 'cost') {
-    const price = ({ meal }) => mealCost(meal, ingredientPrices) ?? Infinity;
+    const price = ({ meal }) => {
+      const cost = mealCost(meal, ingredientPrices);
+      return cost === null || cost === undefined ? Infinity : cost;
+    };
     items.sort((a, b) => price(a) - price(b));
   }
   return items;
@@ -725,12 +749,12 @@ function savedCard({ item, meal }) {
 function renderFavorites(focusId) {
   const container = byId('favorites');
   const items = savedItems();
-  container.replaceChildren(...(items.length ? items.map(savedCard) : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
+  setChildren(container, ...(items.length ? items.map(savedCard) : [element('p', 'empty', t('献立の「この献立を保存」から追加できます。'))]));
   byId('saved-tools').hidden = !favorites.length;
   const count = byId('saved-count');
   count.textContent = items.length ? ` (${items.length})` : '';
   count.setAttribute('aria-label', items.length ? t('{0}件', items.length) : '');
-  if (focusId) [...container.querySelectorAll('[data-focus-id]')].find((node) => node.dataset.focusId === focusId)?.focus();
+  if (focusId) focusNode([...container.querySelectorAll('[data-focus-id]')].find((node) => node.dataset.focusId === focusId));
 }
 
 function clearSaved() {
@@ -759,7 +783,7 @@ function resetClear() {
 function printMeals(entries, people, stock) {
   const sheet = byId('print-sheet');
   const title = element('h1', '', t('献立カード'));
-  sheet.replaceChildren(title, element('p', '', t('暮らしの食卓') + ' · ' + t('{0}人分', people)));
+  setChildren(sheet, title, element('p', '', t('暮らしの食卓') + ' · ' + t('{0}人分', people)));
   for (const { meal, day, group } of entries) {
     const section = element('article', 'print-menu');
     const label = group ? t('{0}日目', day + 1) + ' · ' + t(mealPeriodLabels[group.period]) + ' · ' : '';
@@ -796,7 +820,7 @@ function renderCircumstances() {
   byId('older-label').hidden = topic !== 'shopping';
   byId('consult-language-label').hidden = topic !== 'foreign';
   renderTownField();
-  field.replaceChildren(...topics[topic].options.map((text, index) => {
+  setChildren(field, ...topics[topic].options.map((text, index) => {
     const option = checkbox('circumstance', String(index), t(text));
     option.firstChild.checked = previous.has(String(index));
     return option;
@@ -817,11 +841,11 @@ function renderContact(contact) {
   if (contact.hours) card.append(element('p', 'contact-hours', t('受付時間：{0}', t(contact.hours))));
   if (contact.note) card.append(element('p', 'muted', t(contact.note)));
   const actions = element('div', 'actions');
-  for (const [phone, location] of contact.phones ?? []) {
+  for (const [phone, location] of contact.phones || []) {
     const label = location ? `${t(location)} ${phone}` : t('{0} に電話', phone);
     actions.append(link(`tel:${phone}`, label, 'button secondary'));
   }
-  if (contact.url) actions.append(link(siteLanguage === 'en' && contact.urlEn ? contact.urlEn : contact.url, t(contact.link ?? '公式ページを見る'), 'quiet-link'));
+  if (contact.url) actions.append(link(siteLanguage === 'en' && contact.urlEn ? contact.urlEn : contact.url, t(contact.link || '公式ページを見る'), 'quiet-link'));
   if (actions.children.length) card.append(actions);
   return card;
 }
@@ -835,7 +859,7 @@ function showConsultation() {
   const forOlder = topic === 'shopping' && data.has('older');
   const preferred = topic === 'foreign' ? data.get('preferredLanguage') : '';
   const signature = JSON.stringify([topic, region, town, forOlder, preferred, options]);
-  if (consultation?.signature === signature) return;
+  if (consultation && consultation.signature === signature) return;
   consultation = { topic, region, town, forOlder, preferred, options, signature, questions: [] };
   renderConsultation();
 }
@@ -857,7 +881,7 @@ function renderConsultation() {
   if (consultation.generated === undefined || memo.value === consultation.generated) memo.value = memoText;
   if (consultation.generated === undefined) japaneseMemo.value = japanese + japanesePreferred;
   consultation.generated = memoText;
-  byId('contacts').replaceChildren(...contacts.map(renderContact));
+  setChildren(byId('contacts'), ...contacts.map(renderContact));
   if (contacts.some((contact) => contact.hours || contact.note || contact.phones)) {
     byId('contacts').append(element('p', 'support-followup', t('窓口の受付時間や対象は、2026年12月6日に市などの公式ページで確認した内容です。変更されることがあるので、行く前に電話か公式ページで確認してください。この画面は市や各窓口とは関係なく、利用を保証するものではありません。')));
   }
@@ -885,29 +909,33 @@ async function assistMemo() {
   button.disabled = true;
   const previous = byId('memo').value;
   status.textContent = '相談時に聞くことを整理しています。';
+  // Gives up after 20 seconds (AbortSignal.timeout is not available in older Android browsers).
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const giveUp = controller ? setTimeout(() => controller.abort(), 20000) : null;
   try {
     const response = await fetch('/api/memo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic: input.topic, options: input.options, consent: true }),
-      signal: AbortSignal.timeout(20000),
+      signal: controller ? controller.signal : undefined,
     });
     if (!response.ok) throw new Error('Memo service unavailable');
     const { questions } = await response.json();
     if (consultation !== input) return;
-    const suggestions = questions.filter((key) => Object.hasOwn(followupQuestions, key) && !input.questions.includes(key));
+    const suggestions = questions.filter((key) => Object.prototype.hasOwnProperty.call(followupQuestions, key) && !input.questions.includes(key));
     if (suggestions.length) {
       const memo = byId('memo');
       const base = memo.value === previous
         ? previous.replace(/\n\n相談先に伝えたいことがあれば、ここに書き足せます。$/, '')
         : memo.value;
-      memo.value = `${base.trimEnd()}\n\n${suggestions.map((key) => `・${followupQuestions[key]}。`).join('\n')}`;
+      memo.value = `${base.replace(/\s+$/, '')}\n\n${suggestions.map((key) => `・${followupQuestions[key]}。`).join('\n')}`;
       input.questions.push(...suggestions);
     }
     status.textContent = suggestions.length ? '聞きたいことをメモの末尾に追加しました。' : '追加の提案はありません。';
   } catch {
     if (consultation === input) status.textContent = 'AIに接続できませんでした。表示済みのメモと相談先は引き続き使えます。';
   } finally {
+    if (giveUp) clearTimeout(giveUp);
     input.pending = false;
     if (consultation === input) button.disabled = !byId('ai-consent').checked;
   }
@@ -918,8 +946,8 @@ async function assistMemo() {
 function buildFoodLists() {
   const chosen = new Set([...mealForm.querySelectorAll('[name="stock"]:checked, [name="exclude"]:checked')]
     .map((input) => input.name + '/' + input.value));
-  byId('stock-list').replaceChildren(...foodGroupList('stock', allFoods.filter((food) => !pantryStaples.includes(food))));
-  byId('exclude-list').replaceChildren(...foodGroupList('exclude', allFoods));
+  setChildren(byId('stock-list'), ...foodGroupList('stock', allFoods.filter((food) => !pantryStaples.includes(food))));
+  setChildren(byId('exclude-list'), ...foodGroupList('exclude', allFoods));
   for (const input of mealForm.querySelectorAll('[name="stock"], [name="exclude"]')) {
     input.checked = chosen.has(input.name + '/' + input.value);
   }
@@ -929,7 +957,7 @@ function buildFoodLists() {
 buildFoodLists();
 byId('pantry-names').textContent = pantryStaples.filter((name) => name !== '水').map((name) => t(name)).join(siteLanguage === 'en' ? ', ' : '、');
 byId('topic').append(...Object.entries(topics).map(([key, topic]) => new Option(t(topic.label), key)));
-byId('town').append(...centers.flatMap((center) => center.area).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
+byId('town').append(...[].concat(...centers.map((center) => center.area)).sort((a, b) => a.localeCompare(b, 'ja')).map((town) => new Option(t(town), town)));
 
 mealForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -960,7 +988,7 @@ byId('remember-prefs').addEventListener('change', () => {
 byId('change-conditions').addEventListener('click', (event) => {
   event.preventDefault();
   mealForm.scrollIntoView({ block: 'start' });
-  mealForm.querySelector('input[type="radio"]:checked')?.focus();
+  focusNode(mealForm.querySelector('input[type="radio"]:checked'));
 });
 byId('food-search').addEventListener('input', filterFoodOptions);
 mealForm.addEventListener('change', (event) => {
@@ -981,7 +1009,7 @@ byId('toggle-days').addEventListener('click', () => {
   syncDayToggle();
 });
 byId('print-menu').addEventListener('click', () => {
-  const entries = planEntries(activePlan.groups).flat().filter(({ meal }) => meal);
+  const entries = [].concat(...planEntries(activePlan.groups)).filter(({ meal }) => meal);
   printMeals(entries, activePlan.filters.people, activePlan.filters.stock);
 });
 byId('saved-sort').addEventListener('change', () => renderFavorites());
@@ -1009,7 +1037,7 @@ document.addEventListener('kurashi-language-change', () => {
   renderConsultation();
 });
 byId('ai-consent').addEventListener('change', (event) => {
-  byId('ai-memo').disabled = !event.target.checked || !!consultation?.pending;
+  byId('ai-memo').disabled = !event.target.checked || Boolean(consultation && consultation.pending);
 });
 byId('ai-memo').addEventListener('click', assistMemo);
 byId('saved-title').tabIndex = -1;
@@ -1065,3 +1093,5 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol 
     if (consultation) byId('ai-panel').hidden = !localAi || consultation.topic === 'foreign' || siteLanguage !== 'ja';
   }).catch(() => {});
 }
+// Reached only when everything above ran: the notice in index.html ("the page could not start") stays hidden.
+window.kurashiStarted = true;

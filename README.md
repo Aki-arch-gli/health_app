@@ -98,6 +98,8 @@ Windowsのエクスプローラーで「試用版を開始.cmd」をダブルク
 
 公開ページの本文は `index.html`、見た目は `style.css`、献立データは `recipes.js`、英語の文言は `i18n.js`、食材費は `data/ingredient_prices.json`、外食のリンクと検索の言葉は `dining.js` と `index.html` を編集します（`data/dining_directory.json` は統合版 `app.py` 用です）。ブラウザー版の動作は `tests/test_meal_planner.js`（`node --test`）で確認できます。`main` に変更が入るとワークフローが実行され、同じ公開URLに反映されます。「Actions」で実行が緑のチェックになったことを確認し、公開URLを再読み込みしてください。公開処理にはウェブサイト用に指定したファイルを使用します。公開時にワークフローが、読み込むファイル名の末尾にコミットの識別子（`?v=…`）を付けるため、更新直後に古いキャッシュと新しいファイルが混ざることを防ぎます。
 
+古いAndroid端末やアプリ内ブラウザー（2018年ごろのChrome・WebView以降）でも開けるよう、公開ページのスクリプト（`i18n.js`・`recipes.js`・`planner.js`・`support.js`・`app.js`・`dining.js`）では、`?.`・`??`・`replaceChildren`・`Object.hasOwn`・`flat`・`flatMap`・`Object.fromEntries` など新しい書き方や機能を使いません。`tests/test_old_browsers.js` が公開のたびにそれを確かめます。それでもスクリプトが途中で止まったときは、空のページではなく「ブラウザーが古い可能性があります」という案内を日本語と英語で表示します。
+
 ローカルで同じブラウザー版を確認するには、このフォルダで `python serve.py` を起動します。
 
 ## 写真素材

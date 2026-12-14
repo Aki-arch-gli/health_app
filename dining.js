@@ -5,7 +5,7 @@ const linksCheckedOn = '2026-12-07';
 
 // "2026-11-26" reads as 2026年11月26日 in Japanese; other languages keep the plain date.
 function checkedDate(day) {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
   return parts && siteLanguage === 'ja' ? `${parts[1]}年${Number(parts[2])}月${Number(parts[3])}日` : day;
 }
 
@@ -24,7 +24,8 @@ function mapsUrl(section, params) {
 
 function showSearch() {
   const place = diningPlace.value.trim().replace(/\s+/g, ' ');
-  const concern = document.querySelector('#dining-concerns input:checked')?.value;
+  const checkedConcern = document.querySelector('#dining-concerns input:checked');
+  const concern = checkedConcern ? checkedConcern.value : undefined;
   const query = [concern, diningKind.value, place].filter(Boolean).join(' ');
   diningSearch.href = mapsUrl('search', { query });
   diningQuery.textContent = t('検索する言葉：{0}', query);
@@ -43,7 +44,9 @@ function showPlaceChips() {
     button.setAttribute('aria-pressed', 'false');
     return button;
   };
-  placeChips.replaceChildren(...stations.map((name) => chip(name, t(name))), chip('', t('現在地の付近')));
+  // (textContent = '' empties the box; replaceChildren is not available in older Android browsers.)
+  placeChips.textContent = '';
+  placeChips.append(...stations.map((name) => chip(name, t(name))), chip('', t('現在地の付近')));
 }
 
 function showCoverage() {

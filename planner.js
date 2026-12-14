@@ -8,7 +8,8 @@ function estimateCost(items, prices) {
   if (!prices) return null;
   let total = 0;
   for (const { name, quantity, unit } of items) {
-    const unitPrice = prices[name]?.[unit];
+    const unitPrices = prices[name];
+    const unitPrice = unitPrices ? unitPrices[unit] : undefined;
     if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
     total += quantity * unitPrice;
   }
@@ -47,7 +48,7 @@ function groceryItems(meals, people, stock = emptyStock) {
       for (const [name, quantity, unit] of meal[role].ingredients) {
         if (stock.has(name)) continue;
         const key = `${name}/${unit}`;
-        const previous = list.get(key)?.quantity ?? 0;
+        const previous = list.has(key) ? list.get(key).quantity : 0;
         list.set(key, { name, quantity: previous + quantity * people, unit });
       }
     }
@@ -62,7 +63,7 @@ function groceries(meals, people, stock = emptyStock) {
 
 // ---------------------------------------------------------------- what goes with what
 function cuisineOf(id) {
-  return dishCuisine[id] ?? 'any';
+  return dishCuisine[id] || 'any';
 }
 
 // "genre" is the person's choice of Japanese, Western or Chinese/Asian food; neutral dishes fit every genre.
@@ -142,17 +143,21 @@ function sharesFood(main, side) {
 
 // The dishes that pass every filter that does not depend on the other dishes of the meal.
 function dishPools({ stock, excluded, noShopping, noHeat, style, genre, period = 'dinner' }) {
-  return Object.fromEntries(mealRoles.map((role) => [role, recipes[role].filter((dish) =>
-    styleAllows(style, role, dish.id, period) &&
-    genreAllows(genre, dish.id) &&
-    (!noHeat || noHeatRecipes.has(dish.id)) &&
-    (noHeat || !readyToEatStaples.has(dish.id)) &&
-    (period !== 'dinner' || !daytimeOnlyRecipes.has(dish.id)) &&
-    (period !== 'breakfast' || !noBreakfastRecipes.has(dish.id)) &&
-    (period === 'breakfast' || !breakfastOnlyRecipes.has(dish.id)) &&
-    (role !== 'main' || period === 'dinner' || (period === 'breakfast' ? breakfastMains : lunchMains).has(dish.id)) &&
-    dish.ingredients.every(([name]) => !excluded.has(name) && (!noShopping || stock.has(name))),
-  )]));
+  const pools = {};
+  for (const role of mealRoles) {
+    pools[role] = recipes[role].filter((dish) =>
+      styleAllows(style, role, dish.id, period) &&
+      genreAllows(genre, dish.id) &&
+      (!noHeat || noHeatRecipes.has(dish.id)) &&
+      (noHeat || !readyToEatStaples.has(dish.id)) &&
+      (period !== 'dinner' || !daytimeOnlyRecipes.has(dish.id)) &&
+      (period !== 'breakfast' || !noBreakfastRecipes.has(dish.id)) &&
+      (period === 'breakfast' || !breakfastOnlyRecipes.has(dish.id)) &&
+      (role !== 'main' || period === 'dinner' || (period === 'breakfast' ? breakfastMains : lunchMains).has(dish.id)) &&
+      dish.ingredients.every(([name]) => !excluded.has(name) && (!noShopping || stock.has(name))),
+    );
+  }
+  return pools;
 }
 
 // Raw cost of one dish (before rounding): ingredients already at home are left out when the budget counts only
@@ -164,7 +169,8 @@ function costTable(prices, basisStock) {
       let total = 0;
       for (const [name, quantity, unit] of dish.ingredients) {
         if (basisStock.has(name)) continue;
-        const price = prices[name]?.[unit];
+        const unitPrices = prices[name];
+        const price = unitPrices ? unitPrices[unit] : undefined;
         if (!Number.isFinite(price) || price < 0) {
           total = null;
           break;
@@ -235,7 +241,7 @@ function swapChoices(meal, role, filters, prices, period) {
   if (role === 'staple' && meal.staple.id === 'included') return [];
   const { limit, stock, budget = null, budgetBasis = 'all' } = filters;
   const budgeted = budget !== null && budget !== undefined && Boolean(prices);
-  const costOf = costTable(prices ?? {}, budgetBasis === 'extra' ? stock : emptyStock);
+  const costOf = costTable(prices || {}, budgetBasis === 'extra' ? stock : emptyStock);
   const choices = [];
   for (const dish of dishPools({ ...filters, period })[role]) {
     if (dish.id === meal[role].id || dish.id === 'included') continue;
@@ -310,41 +316,43 @@ function selectMeals(candidates, count, history, preferFewer, previous = [], day
   for (let index = 0; index < count; index += 1) {
     const avoid = dayAvoid[index];
     const score = (meal) => (
-      (usedMains.get(meal.main.id) ?? 0) * 20
+      (usedMains.get(meal.main.id) || 0) * 20
       + (groups.has(meal.main.group) ? 6 : 0)
       + (sides.has(meal.side.id) ? 4 : 0)
-      + (avoid?.has(meal.main.id) ? 25 : 0)
+      + (avoid && avoid.has(meal.main.id) ? 25 : 0)
       + (recentMeals.has(mealKey(meal)) ? 30 : 0)
       + (recentMains.has(meal.main.id) ? (previous.length ? 35 : 7) : 0)
       + (preferFewer ? meal.missing * 5 : 0)
-      + 2 * variedIngredients(meal).reduce((sum, name) => sum + (usage.get(name) ?? 0), 0)
-      + (meal.staple.id === 'included' ? 0 : (usedStaples.get(meal.staple.id) ?? 0) * 5 + (recentStaples.has(meal.staple.id) ? 4 : 0))
-      + (usedFamilies.get(stapleFamily(meal.staple.id)) ?? 0) * 4 + (stapleFamily(meal.staple.id) === 'rice' ? 2 : 0)
-      + (cuisineOf(meal.main.id) === 'any' ? 0 : (usedStyles.get(cuisineOf(meal.main.id)) ?? 0) * 2)
+      + 2 * variedIngredients(meal).reduce((sum, name) => sum + (usage.get(name) || 0), 0)
+      + (meal.staple.id === 'included' ? 0 : (usedStaples.get(meal.staple.id) || 0) * 5 + (recentStaples.has(meal.staple.id) ? 4 : 0))
+      + (usedFamilies.get(stapleFamily(meal.staple.id)) || 0) * 4 + (stapleFamily(meal.staple.id) === 'rice' ? 2 : 0)
+      + (cuisineOf(meal.main.id) === 'any' ? 0 : (usedStyles.get(cuisineOf(meal.main.id)) || 0) * 2)
       + (hashText(mealKey(meal) + ':' + history.length + ':' + index) % 1000) / 1000 * 3
     );
     const open = candidates.filter((meal) => !usedKeys.has(mealKey(meal)));
     const fresh = previous.length ? open.filter((meal) => !previousMeals.has(mealKey(meal))) : open;
-    const pool = [fresh.filter(unusedMain), open.filter(unusedMain), fresh, open].find((list) => list.length) ?? [];
+    const pool = [fresh.filter(unusedMain), open.filter(unusedMain), fresh, open].find((list) => list.length) || [];
     const pick = pool.reduce((best, meal) => !best || score(meal) < score(best) ? meal : best, null);
     if (!pick) break;
     selected.push(pick);
-    usedMains.set(pick.main.id, (usedMains.get(pick.main.id) ?? 0) + 1);
+    usedMains.set(pick.main.id, (usedMains.get(pick.main.id) || 0) + 1);
     usedKeys.add(mealKey(pick));
-    usedStaples.set(pick.staple.id, (usedStaples.get(pick.staple.id) ?? 0) + 1);
-    usedFamilies.set(stapleFamily(pick.staple.id), (usedFamilies.get(stapleFamily(pick.staple.id)) ?? 0) + 1);
-    usedStyles.set(cuisineOf(pick.main.id), (usedStyles.get(cuisineOf(pick.main.id)) ?? 0) + 1);
+    usedStaples.set(pick.staple.id, (usedStaples.get(pick.staple.id) || 0) + 1);
+    usedFamilies.set(stapleFamily(pick.staple.id), (usedFamilies.get(stapleFamily(pick.staple.id)) || 0) + 1);
+    usedStyles.set(cuisineOf(pick.main.id), (usedStyles.get(cuisineOf(pick.main.id)) || 0) + 1);
     sides.add(pick.side.id);
     groups.add(pick.main.group);
-    for (const name of variedIngredients(pick)) usage.set(name, (usage.get(name) ?? 0) + 1);
+    for (const name of variedIngredients(pick)) usage.set(name, (usage.get(name) || 0) + 1);
   }
   return selected;
 }
 
 // Ingredients that make a meal feel different: the main and side, minus pantry basics and water.
 function variedIngredients(meal) {
-  meal.varied ??= [...new Set([...meal.main.ingredients, ...meal.side.ingredients].map(([name]) => name))]
-    .filter((name) => name !== '水' && !pantryStaples.includes(name));
+  if (!meal.varied) {
+    meal.varied = [...new Set([...meal.main.ingredients, ...meal.side.ingredients].map(([name]) => name))]
+      .filter((name) => name !== '水' && !pantryStaples.includes(name));
+  }
   return meal.varied;
 }
 
@@ -360,12 +368,19 @@ function planMealPeriods(filters, prices, history, previous = []) {
   const usage = new Map();
   return periods.map((period) => {
     const candidates = candidatesFor({ ...filters, period, prices, variant: history.length });
-    const previousMeals = previous.find((group) => group.period === period)?.meals ?? [];
+    const earlier = previous.find((group) => group.period === period);
+    const previousMeals = earlier ? earlier.meals : [];
     const meals = selectMeals(candidates, count, selectionHistory, preferFewer, previousMeals, dayMains, usage);
-    meals.forEach((meal, day) => dayMains[day]?.add(meal.main.id));
+    meals.forEach((meal, day) => {
+      if (dayMains[day]) dayMains[day].add(meal.main.id);
+    });
     selectionHistory = [...selectionHistory, ...meals.map(mealKey)];
     // Only when a budget leaves too few meals does the page need to say how low a budget could still work.
-    const minimum = budget !== null && candidates.length < count ? (cheapestMealCost({ ...filters, period }, prices) ?? Infinity) : Infinity;
+    let minimum = Infinity;
+    if (budget !== null && candidates.length < count) {
+      const cheapest = cheapestMealCost({ ...filters, period }, prices);
+      if (cheapest !== null && cheapest !== undefined) minimum = cheapest;
+    }
     return { period, candidates, meals, minimum };
   });
 }
@@ -400,7 +415,8 @@ function relaxSuggestions(filters, prices, period) {
       }
       return low;
     };
-    const value = lowestReaching(Math.max(target, current + 1)) ?? lowestReaching(current + 1);
+    const best = lowestReaching(Math.max(target, current + 1));
+    const value = best !== undefined ? best : lowestReaching(current + 1);
     if (value !== undefined) suggestions.push({ type: 'budget', value, meals: reach(value) });
   }
   const longer = timeOptions.filter((minutes) => minutes > limit);
@@ -441,15 +457,17 @@ const foodGroupMembers = {
 for (const [title, names] of Object.entries(extraFoodGroupMembers)) foodGroupMembers[title].push(...names);
 function foodGroupOf(food) {
   if (vegetableIngredients.has(food)) return '野菜・きのこ・いも・海藻';
-  return foodGroupTitles.find((title) => foodGroupMembers[title]?.includes(food)) ?? '調味料・その他';
+  return foodGroupTitles.find((title) => (foodGroupMembers[title] || []).includes(food)) || '調味料・その他';
 }
 
 // The shopping list follows the same food groups, so it reads like the sections of a store.
 function groupedGroceries(items) {
-  return foodGroupTitles.flatMap((title) => {
+  const groups = [];
+  for (const title of foodGroupTitles) {
     const members = items.filter(({ name }) => foodGroupOf(name) === title);
-    return members.length ? [[title, members]] : [];
-  });
+    if (members.length) groups.push([title, members]);
+  }
+  return groups;
 }
 
 function formatQuantity(quantity, unit) {

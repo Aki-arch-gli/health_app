@@ -724,11 +724,11 @@ test('a swap redraws only its own card and keeps the pressed button where it was
   assert.match(handler, /refreshDay\(day, group\.period\)/);
   // the position of the pressed button is read before the change and restored afterwards; focus must not scroll by itself
   assert.match(handler, /swap\.getBoundingClientRect\(\)\.top/);
-  assert.match(handler, /focus\(\{ preventScroll: true \}\)/);
+  assert.match(handler, /focusNode\(target, \{ preventScroll: true \}\)/);
   assert.match(handler, /window\.scrollBy\(0, moved\)/);
   // only the swapped card, the day's summary lines and the shopping list are replaced
   const refresh = app.slice(app.indexOf('function refreshDay('), app.indexOf('function renderBuying('));
-  assert.doesNotMatch(refresh, /replaceChildren\(/);
+  assert.doesNotMatch(refresh, /setChildren\(/);
   assert.match(refresh, /\[data-period="\$\{period\}"\]/);
   assert.match(refresh, /'\.day-total', '\.day-dishes', '\.day-cost'/);
   assert.match(refresh, /renderBuying\(meals, filters\)/);
